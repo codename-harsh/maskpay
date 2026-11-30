@@ -15,7 +15,7 @@
     "html-to-image": "^1.11.11",
     "jsqr": "^1.4.0",
     "lucide-react": "^0.460.0",
-    "next": "^16.4.2",
+    "next": "^16.4.6",
     "qrcode": "^1.5.4",
     "qrcode.react": "^4.1.0",
     "react": "^19.0.0",
