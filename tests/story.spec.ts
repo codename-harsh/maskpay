@@ -6,13 +6,32 @@ test.beforeEach(async ({ page }) => {
   );
 });
 
+// Let native anchor navigation finish before setting an exact scroll position.
+// An in-flight smooth scroll can otherwise move the page after scrollTo().
+async function openStory(page: Page) {
+  await page.goto("/");
+  await page.evaluate(() => document.fonts.ready.then(() => true));
+  await page.locator(".hero-actions a[href='#how']").click();
+  await expect(page.locator(".story-view.ready")).toBeVisible();
+  await expect
+    .poll(() =>
+      page
+        .locator("#how")
+        .evaluate((el) => Math.abs(el.getBoundingClientRect().top)),
+    )
+    .toBeLessThan(1);
+}
+
 async function scrub(page: Page, chapter: number) {
   await page.locator("#how").evaluate((section: HTMLElement, n) => {
     const distance =
       section.offsetHeight -
       section.querySelector<HTMLElement>(".story-view")!.offsetHeight;
     window.scrollTo({
-      top: section.offsetTop + (distance * n) / 3,
+      top:
+        section.getBoundingClientRect().top +
+        window.scrollY +
+        (distance * n) / 3,
       behavior: "instant",
     });
   }, chapter);
@@ -57,7 +76,7 @@ test("scroll separates the plates, burns the code and reconstructs it in either 
     Object.defineProperty(navigator, "hardwareConcurrency", { value: 8 });
     Object.defineProperty(navigator, "deviceMemory", { value: 8 });
   });
-  await page.goto("/#how");
+  await openStory(page);
   const layer = page.locator(".code-glass");
   const pixels = () =>
     page.locator(".code-glass canvas").evaluate((cv: HTMLCanvasElement) => {
@@ -90,7 +109,7 @@ test("a two-core device skips ambient particles but keeps chapter navigation", a
   await page.addInitScript(() =>
     Object.defineProperty(navigator, "hardwareConcurrency", { value: 2 }),
   );
-  await page.goto("/#how");
+  await openStory(page);
   await scrub(page, 1);
   await expect(page.locator(".chamber .flux")).toBeHidden();
   await expect(page.locator(".assembly .shield")).toHaveCSS("opacity", "1");
