@@ -88,6 +88,8 @@ The browser suite imports a generated fixture, decodes the actual downloaded PNG
 
 ## Deployment
 
+The Vercel project `maskpay` tracks [`main`](https://github.com/codename-harsh/maskpay/tree/main). Each push triggers a production build for [maskpay-umber.vercel.app](https://maskpay-umber.vercel.app). [GitHub Actions](https://github.com/codename-harsh/maskpay/actions/workflows/checks.yml) runs the test suite independently. Check both results against the same commit when verifying a release.
+
 Connect a **private** Vercel Blob store and configure `BLOB_READ_WRITE_TOKEN` and a random server-only `ENCRYPTION_MASTER_KEY` in the same environment. Generate a key with `openssl rand -hex 32`. Changing the key makes outstanding records unreadable. Keep the same key across deployments that share storage. Vercel deployments fail closed when storage is missing.
 
 The current burst guard operates per server instance. Before opening a large campaign, configure distributed rate limits at the edge, monitor storage quotas and test the UPI handoff with your target mobile apps. Never log request bodies, owner keys or complete pass links in analytics.
