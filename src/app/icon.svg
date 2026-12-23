@@ -1,1 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 54 54"><rect width="54" height="54" rx="14" fill="#09090b"/><path transform="translate(5 10)" fill="#ff4d00" d="M0 29 10 5q1-2.6 3.8-2.6H21L10.3 29q-1 2.6-3.8 2.6H2q-3 0-2-2.6Zm13.4 2.6L24.2 5Q25.2 2.4 28 2.4h6l9.7 26.3q1.1 2.9-2 2.9h-6.1q-2.6 0-3.6-2.6l-3.5-10.1-4.3 10.2q-1 2.5-3.7 2.5Z"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 54 54" width="54" height="54">
+  <defs><linearGradient id="orange" x2="0" y2="1"><stop stop-color="#ff8036"/><stop offset=".63" stop-color="#ff5405"/><stop offset="1" stop-color="#ff4800"/></linearGradient></defs>
+  <rect width="54" height="54" rx="12" fill="url(#orange)"/>
+  <path transform="translate(27 27) scale(1) translate(-22 -15)" fill="#09090b" fill-rule="evenodd" d="M0 29L4 1H12L22 11L32 1H40L44 29H34L31 22L22 29L13 22L10 29ZM9 10L10 16L19 20L16 15ZM35 10L34 16L25 20L28 15Z"/>
+</svg>

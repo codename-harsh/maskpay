@@ -1,11 +1,15 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "@fontsource-variable/dm-sans";
 
 import "./globals.css";
 import { PointerEffects } from "@/components/PointerEffects";
 
+export const viewport: Viewport = { themeColor: "#09090b" };
+
 export const metadata: Metadata = {
   metadataBase: new URL("https://maskpay-umber.vercel.app"),
+  applicationName: "MaskPay",
+  appleWebApp: { title: "MaskPay", statusBarStyle: "black" },
   title: {
     default: "MaskPay — Private UPI QR passes",
     template: "%s | MaskPay",
@@ -39,6 +43,9 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" data-scroll-behavior="smooth">
+      <head>
+        <link rel="mask-icon" href="/mask-icon.svg" color="#ff4d00" />
+      </head>
       <body>
         {children}
         <PointerEffects />

@@ -3,6 +3,40 @@ import QRCode from "qrcode";
 import jsQR from "jsqr";
 import sharp from "sharp";
 
+test("tabs, pinned shortcuts and installed apps have usable icons", async ({
+  page,
+  request,
+}) => {
+  await page.goto("/");
+  for (const rel of ["icon", "apple-touch-icon", "mask-icon", "manifest"]) {
+    const links = await page.locator(`link[rel="${rel}"]`).all();
+    expect(links.length).toBeGreaterThan(0);
+    for (const link of links) {
+      const href = await link.getAttribute("href");
+      const response = await request.get(href!);
+      expect(response.status()).toBe(200);
+      if (rel === "manifest") {
+        const manifest = await response.json();
+        expect(manifest.short_name).toBe("MaskPay");
+        for (const icon of manifest.icons) {
+          const asset = await request.get(icon.src);
+          expect(asset.status()).toBe(200);
+          const { width, height } = await sharp(await asset.body()).metadata();
+          expect(icon.sizes).toBe(width + "x" + height);
+        }
+      } else {
+        expect(response.headers()["content-type"]).toMatch(/^image\//);
+      }
+    }
+  }
+  const ico = await (await request.get("/favicon.ico")).body();
+  expect(ico.readUInt16LE(2)).toBe(1);
+  const count = ico.readUInt16LE(4);
+  expect(Array.from({ length: count }, (_, i) => ico[6 + 16 * i])).toEqual([
+    16, 32, 48,
+  ]);
+});
+
 test("upload, download, rotate and revoke across browser sessions", async ({
   page,
   browser,

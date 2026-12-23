@@ -1,4 +1,5 @@
 import { parseUpi, rupees } from "./upi-parser";
+import mark from "./mark.json";
 
 export async function request<T>(url: string, body?: unknown): Promise<T> {
   const response = await fetch(
@@ -78,8 +79,14 @@ export async function poster(
   ctx.fillStyle = "#FF4D00";
   ctx.textAlign = "center";
   ctx.font = "bold 44px Arial";
-  ctx.fillText("MaskPay", 500, 92);
+  const nameWidth = ctx.measureText("MaskPay").width;
+  ctx.save();
+  ctx.translate(500 - (nameWidth + 72) / 2, 56);
+  ctx.scale(1.25, 1.25);
+  ctx.fill(new Path2D(mark.path), "evenodd");
+  ctx.restore();
   ctx.fillStyle = "#f4f4f5";
+  ctx.fillText("MaskPay", 536, 90);
   ctx.font = "bold 56px Arial";
   ctx.fillText(alias, 500, 177, 880);
   ctx.font = "32px monospace";
