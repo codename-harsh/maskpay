@@ -175,14 +175,14 @@ export default function Flux({ hero = false }: { hero?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const canvas = ref.current!;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
     const root = document.documentElement;
     const reduced = matchMedia("(prefers-reduced-motion:reduce)");
     const compact = matchMedia("(max-width:760px)").matches;
     const device = navigator as Navigator & { deviceMemory?: number };
     if ((device.deviceMemory ?? 8) <= 2 || navigator.hardwareConcurrency <= 2)
       return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
     const intro = document.querySelector("dialog.intro");
     const view = canvas.closest<HTMLElement>(".story-view");
     const side = compact ? 620 : 1080;
@@ -240,5 +240,5 @@ export default function Flux({ hero = false }: { hero?: boolean }) {
       document.removeEventListener("visibilitychange", sync);
     };
   }, [hero]);
-  return <canvas aria-hidden className="flux" ref={ref} />;
+  return <canvas hidden aria-hidden className="flux" ref={ref} />;
 }

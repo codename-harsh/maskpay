@@ -53,6 +53,10 @@ test("X-ray follows the pointer and keyboard users can pin and dismiss the demo"
 test("scroll separates the plates, burns the code and reconstructs it in either direction", async ({
   page,
 }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "hardwareConcurrency", { value: 8 });
+    Object.defineProperty(navigator, "deviceMemory", { value: 8 });
+  });
   await page.goto("/#how");
   const layer = page.locator(".code-glass");
   const pixels = () =>
@@ -78,6 +82,18 @@ test("scroll separates the plates, burns the code and reconstructs it in either 
   await expect(page.getByRole("link", { name: "Create a pass" })).toBeVisible();
   await scrub(page, 0);
   await expect(layer).toHaveCSS("transform", start);
+});
+
+test("a two-core device skips ambient particles but keeps chapter navigation", async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, "hardwareConcurrency", { value: 2 }),
+  );
+  await page.goto("/#how");
+  await scrub(page, 1);
+  await expect(page.locator(".chamber .flux")).toBeHidden();
+  await expect(page.locator(".assembly .shield")).toHaveCSS("opacity", "1");
 });
 
 test("paused motion holds the pass still between chapter stops", async ({
