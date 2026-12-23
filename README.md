@@ -13,6 +13,9 @@ MaskPay turns a UPI payment QR or ID into a short-lived, revocable web pass. A f
 3. Select **Create masked QR**. Save a printable PNG or copy the link.
 4. Scan with a phone camera. The preview shows the display name, amount and masked ID. Continuing to a UPI app consumes one use.
 5. Reopen **Recent passes** in the creator's browser to replace or revoke a pass.
+6. Select **Save template** and name a recurring request. **Quick create** generates a fresh QR with one tap. **Templates** also lets you load and edit a draft.
+
+The studio counts successful requests for a UPI link. Opening the preview leaves the count unchanged. The selected pass checks for updates every six seconds, and the three visible recent passes refresh every fifteen seconds. Polling pauses in background tabs. The countdown uses the server’s expiry and current time.
 
 For a local demonstration, use a fictional ID such as `demo@invalid` and stop before authorizing any payment.
 
@@ -27,7 +30,7 @@ For a local demonstration, use a fictional ID such as `demo@invalid` and stop be
 
 A valid link lets anyone request the payment ID. A payer may also see the registered name in their UPI app. Expiry and revocation stop future handoffs through MaskPay. They cannot erase an ID or URI already obtained by someone else. A display name comes from the pass creator. Verify the recipient and amount in the payment app.
 
-MaskPay rebuilds a request from the address, display name, amount and note. It does not preserve merchant signatures or invoice-specific fields. The amount is a prefill. MaskPay has no bank or settlement integration. **Soundbox** announces requests for UPI details, including requests that never result in a payment.
+MaskPay rebuilds a request from the address, display name, amount and note. It does not preserve merchant signatures or invoice-specific fields. The amount is a prefill. **Read aloud** speaks the request on demand. Only your bank or payment app can confirm that money arrived.
 
 ## Architecture
 
@@ -59,7 +62,7 @@ sequenceDiagram
 - The share token has a random record ID and a random share secret. The server stores hashes of the share and management secrets inside the encrypted record. AES-256-GCM binds each record to its ID. The encryption key stays in the server environment.
 - Every handoff checks the server clock, revocation, secret and use limit. A conditional write with the current ETag prevents two simultaneous requests from spending the last use. A busy record can return HTTP 409. The server bypasses the Blob CDN cache on reads.
 - Passes last at most 24 hours. Blob cleanup is scheduled for one day after the last write, rounded to UTC midnight. Server expiry takes effect before physical deletion.
-- Opt-in profiles contain the raw UPI ID in browser storage. Recent passes include management keys and public pass data. They are pruned on subsequent studio access. Anyone with access to the browser profile can manage them. Clearing browser data removes local control. It does not revoke an existing link.
+- Opt-in profiles and templates contain the raw UPI ID in browser storage. Recent passes include management keys and public pass data. They are pruned on subsequent studio access. Anyone with access to the browser profile can manage them. Clearing browser data removes local control. It does not revoke an existing link.
 - The landing page uses layered 3D transforms, pointer tracking, a four-stage scroll walkthrough and a canvas particle animation. The studio renders real payment codes with a four-module quiet zone.
 
 ## Run locally

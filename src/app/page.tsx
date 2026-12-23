@@ -57,8 +57,8 @@ const features = [
   ],
   [
     Users,
-    "Reuse profiles",
-    "Save your UPI IDs on this browser and switch between them in a few taps.",
+    "Repeat a request",
+    "Save a template on this browser. Create a fresh QR in one tap or edit the details before sharing.",
   ],
 ] as const;
 const faq = [
@@ -76,7 +76,7 @@ const faq = [
   ],
   [
     "Where is my information stored?",
-    "Your browser reads the image locally. For masked passes, the server encrypts the payment details and stores them in private Vercel storage. Passes expire within 24 hours. Storage cleanup is scheduled one day after the last change, rounded to UTC midnight. Recent passes and their management keys are saved on this browser. Saved profiles remain here until you delete them or clear site data.",
+    "Your browser reads the QR image locally. Masked passes expire within 24 hours. The server encrypts their details in private Vercel storage. Cleanup is scheduled one day after the last change, rounded to UTC midnight. Recent passes and their management keys stay on this browser. Saved profiles and templates include your full UPI ID and stay here until deleted. Use a trusted device.",
   ],
   [
     "Does MaskPay process payments?",

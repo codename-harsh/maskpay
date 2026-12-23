@@ -3,7 +3,9 @@ import { useState, useRef, useEffect } from "react";
 import {
   ArrowRight,
   Bookmark,
-  Clock3,
+  BookmarkPlus,
+  LayoutTemplate,
+  Zap,
   FileUp,
   History,
   Link2,
@@ -28,8 +30,17 @@ import { request, readImage } from "@/lib/browser";
 import Output, { type Result } from "./Output";
 import Split from "./Split";
 
+import {
+  Templates,
+  readTemplates,
+  templatesKey,
+  type Template,
+} from "./Templates";
+import Recent from "./Recent";
+
 type Profile = { alias: string; vpa: string };
-type Panel = "Author" | "Profiles" | "Recent passes" | "Split bill";
+type Panel =
+  "Templates" | "Author" | "Profiles" | "Recent passes" | "Split bill";
 const profilesKey = "maskpay_personas_v2",
   historyKey = "maskpay_passes_v3";
 const initial: Settings = {
@@ -63,7 +74,10 @@ export default function Studio() {
   const [editing, setEditing] = useState<Profile | null>(null);
   const [drag, setDrag] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
-  const [panel, setPanel] = useState<Panel>("Profiles");
+  const [panel, setPanel] = useState<Panel | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [templates, setTemplates] = useState<Template[]>([]);
+  const [templateTitle, setTemplateTitle] = useState("");
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [history, setHistory] = useState<ManagedPass[]>([]);
   const [error, setError] = useState("");
@@ -84,9 +98,15 @@ export default function Studio() {
             validVpa(p.vpa),
         ),
       );
+      try {
+        setTemplates(readTemplates());
+      } catch {
+        setWarning("Couldn’t read saved templates on this device.");
+      }
       const passes = recent();
       setHistory(passes);
-      localStorage.setItem(historyKey, JSON.stringify(passes));
+      if (localStorage.getItem(historyKey) !== JSON.stringify(passes))
+        localStorage.setItem(historyKey, JSON.stringify(passes));
     } catch {
       setWarning(
         "Browser storage unavailable. Keep this tab open to manage your pass.",
@@ -101,10 +121,44 @@ export default function Studio() {
       window.removeEventListener("storage", refresh);
     };
   }, []);
-  function open(name: Panel) {
+  useEffect(() => {
+    if (!history.length) return;
+    const soonest = Math.min(...history.map((p) => p.expires));
+    const timeout = setTimeout(
+      () => setHistory((list) => list.filter((p) => p.expires > Date.now())),
+      Math.max(0, soonest - Date.now() + 100),
+    );
+    return () => clearTimeout(timeout);
+  }, [history]);
+
+  function open(name: Panel, save = false) {
+    setSaving(save);
     refresh();
     setPanel(name);
     dialog.current?.showModal();
+  }
+  function saveTemplates(next: Template[]) {
+    try {
+      localStorage.setItem(templatesKey, JSON.stringify(next));
+      if (next.length >= templates.length && next[0])
+        setTemplateTitle(next[0].name);
+      else if (!next.some((t) => t.name === templateTitle))
+        setTemplateTitle("");
+      setTemplates(next);
+      setMessage("Templates updated on this browser.");
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  function applyTemplate(item: Template, create: boolean) {
+    if (busy) return;
+    dialog.current?.close();
+    setEditing(null);
+    setTemplateTitle(item.name);
+    setDirect(item.direct);
+    update(item.settings);
+    if (create) void generate(item.settings, item.direct);
   }
   function saveProfiles(items: Profile[]) {
     try {
@@ -135,6 +189,7 @@ export default function Studio() {
     setDraft((prev) => ({ ...prev, ...fields }));
   }
   function imported(payment: Payment) {
+    setTemplateTitle("");
     setEditing(null);
     update(payment);
     setMessage(
@@ -143,10 +198,10 @@ export default function Studio() {
   }
   async function upload(file?: File) {
     if (!file || busy) return;
+    setTemplateTitle("");
     setEditing(null);
     setRevoked(false);
     setBusy(true);
-    setRevoked(false);
     setResult(null);
     setError("");
     setMessage("");
@@ -163,16 +218,18 @@ export default function Studio() {
     setRevoked(false);
     setResult(value);
     requestAnimationFrame(() =>
-      document.getElementById("output")?.scrollIntoView({ block: "nearest" }),
+      document
+        .getElementById("output")
+        ?.scrollIntoView({ block: innerWidth <= 760 ? "start" : "nearest" }),
     );
   }
-  async function generate() {
+  async function generate(source = draft, plain = direct) {
     if (busy) return;
     const settings = {
-      ...draft,
-      vpa: draft.vpa.trim(),
-      alias: draft.alias.trim(),
-      note: draft.note.trim(),
+      ...source,
+      vpa: source.vpa.trim(),
+      alias: source.alias.trim(),
+      note: source.note.trim(),
     };
     const problem = validate(settings);
     setError(problem);
@@ -181,7 +238,7 @@ export default function Studio() {
     setDraft(settings);
     setBusy(true);
     try {
-      if (direct) {
+      if (plain) {
         show({
           direct: upiUri(
             settings,
@@ -237,11 +294,11 @@ export default function Studio() {
     >
       <div className="studio-heading">
         <h1>
-          QR <em>studio.</em>
+          QR <em>studio</em>
         </h1>
         <div>
-          <button disabled={busy} onClick={() => open("Author")}>
-            Author
+          <button disabled={busy} onClick={() => open("Templates")}>
+            <LayoutTemplate /> Templates
           </button>
           <button disabled={busy} onClick={() => open("Profiles")}>
             <Users /> Profiles
@@ -252,6 +309,36 @@ export default function Studio() {
           </button>
         </div>
       </div>
+      {templates.length > 0 && (
+        <div className="repeat-strip">
+          <span>
+            <Zap size={16} />
+            Quick create
+          </span>
+          {templates.slice(0, 3).map((item, i) => (
+            <button
+              disabled={busy}
+              key={item.name + i}
+              title={
+                "Create " +
+                (item.direct ? "direct QR" : "masked pass") +
+                " for " +
+                item.settings.alias +
+                " · " +
+                masked(item.settings.vpa)
+              }
+              onClick={() => applyTemplate(item, true)}
+            >
+              {item.direct ? <Link2 /> : <ShieldCheck />}
+              <b>{item.name}</b>
+              <span>
+                {rupees(item.settings.amount)}
+                {item.direct ? " · Direct" : ""}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
       <div className="workspace">
         <form
           onSubmit={(e) => {
@@ -309,10 +396,12 @@ export default function Studio() {
                 void upload(e.dataTransfer.files[0]);
               }}
             >
-              <FileUp size={26} />
+              <span className="upload-icon">
+                <FileUp size={22} />
+              </span>
               <span>
                 <b>Upload a UPI QR</b> or drop it here
-                <small>PNG, JPG or WebP · Read on your device</small>
+                <small>PNG, JPG or WebP · Processed on this device</small>
               </span>
             </button>
             <div className="pair">
@@ -463,14 +552,34 @@ export default function Studio() {
                 ? "Anyone scanning this QR can see your UPI ID. Direct codes cannot expire or be revoked."
                 : "Each request to open a UPI app uses one slot and reveals your ID. Payment completion is tracked by your bank."}
             </p>
-            <button className="btn submit">
-              {busy
-                ? "Working…"
-                : direct
-                  ? "Create direct QR"
-                  : "Create masked QR"}{" "}
-              <ArrowRight size={19} />
-            </button>
+            <div className="create-actions">
+              <button className="btn submit">
+                {busy
+                  ? "Working…"
+                  : direct
+                    ? "Create direct QR"
+                    : "Create masked QR"}{" "}
+                <ArrowRight size={19} />
+              </button>
+              <button
+                type="button"
+                className="btn light save-template"
+                title="Save template"
+                aria-label="Save template"
+                onClick={() => {
+                  const problem = validate(draft);
+                  if (problem) {
+                    setError(problem);
+                    return;
+                  }
+                  setError("");
+                  open("Templates", true);
+                }}
+              >
+                <BookmarkPlus size={19} />
+                <span>Save template</span>
+              </button>
+            </div>
           </fieldset>
           {error && (
             <div role="alert" className="error">
@@ -495,8 +604,12 @@ export default function Studio() {
           manage={manage}
         />
       </div>
+      <button className="about-author" onClick={() => open("Author")}>
+        About the author
+      </button>
       <dialog
         ref={dialog}
+        onClose={() => setPanel(null)}
         aria-labelledby="panel-title"
         onClick={(e) => {
           if (e.target === dialog.current) dialog.current.close();
@@ -513,7 +626,18 @@ export default function Studio() {
               <X size={20} />
             </button>
           </div>
-          {panel === "Author" ? (
+          {panel === "Templates" ? (
+            <Templates
+              title={templateTitle}
+              items={templates}
+              direct={direct}
+              draft={draft}
+              saving={saving}
+              use={applyTemplate}
+              save={saveTemplates}
+              close={() => dialog.current?.close()}
+            />
+          ) : panel === "Author" ? (
             <>
               <h3>Harshvardhan Singh</h3>
               <p>@codenameharsh07 · Full-stack developer</p>
@@ -564,6 +688,7 @@ export default function Studio() {
                   <button
                     onClick={() => {
                       setEditing(null);
+                      setTemplateTitle("");
                       update({
                         ...initial,
                         alias: profile.alias,
@@ -578,6 +703,7 @@ export default function Studio() {
                   <button
                     onClick={() => {
                       setEditing(profile);
+                      setTemplateTitle("");
                       update({
                         ...initial,
                         alias: profile.alias,
@@ -600,37 +726,19 @@ export default function Studio() {
                 </div>
               ))}
             </>
-          ) : (
-            <>
-              <p>
-                Masked passes created here stay on this browser until expiry.
-                Open a pass to share, replace or revoke it.
-              </p>
-              {history.length === 0 && <p>You have no recent passes.</p>}
-              {history.map((pass) => (
-                <div key={pass.token} className="row">
-                  <button
-                    onClick={() => {
-                      setEditing(null);
-                      setDirect(false);
-                      update(initial);
-                      show({ pass });
-                      dialog.current?.close();
-                    }}
-                  >
-                    <b>
-                      {pass.alias} · {rupees(pass.amount)}
-                    </b>
-                    <span>
-                      {pass.masked} · <Clock3 size={13} />{" "}
-                      {new Date(pass.expires).toLocaleString()}
-                    </span>
-                  </button>
-                  <ArrowRight />
-                </div>
-              ))}
-            </>
-          )}
+          ) : panel === "Recent passes" ? (
+            <Recent
+              passes={history}
+              select={(pass) => {
+                setEditing(null);
+                setTemplateTitle("");
+                setDirect(false);
+                update(initial);
+                show({ pass });
+                dialog.current?.close();
+              }}
+            />
+          ) : null}
         </div>
       </dialog>
     </main>
