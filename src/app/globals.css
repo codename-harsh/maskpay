@@ -229,13 +229,13 @@ svg {
   border-radius: 50%;
   background: #e3faff;
   box-shadow:
-    0 0 8px 2px #63c7ffbd,
-    0 0 18px #93dafa;
+    0 0 8px 2px #ff703abd,
+    0 0 18px #fa7941;
 }
 .trail i:first-child {
   box-shadow:
-    0 0 6px 2px #a1e1ff,
-    0 0 32px 9px #60c7ff77;
+    0 0 6px 2px #ffdfc4,
+    0 0 32px 9px #ff620077;
 }
 footer.wrap {
   display: flex;
@@ -290,7 +290,7 @@ footer .brand {
   }
 }
 [data-paused]
-  :is(.hover-pass, .shield, .flare, .hero-bottom svg, .rain i, .sweep),
+  :is(.hover-pass, .shield, .flare, .hero-bottom svg, .sweep),
 [data-paused] .hero:before,
 [data-paused] .pass-face:after {
   animation-play-state: paused !important;
@@ -319,8 +319,8 @@ footer .brand {
   background: white;
   box-shadow:
     0 0 2px 1px var(--mint),
-    0 1px 8px 2px #00e599bb,
-    0 0 24px 5px #00e5999c;
+    0 1px 8px 2px #ff641bbb,
+    0 0 24px 5px #ff57149c;
   opacity: 0;
   animation: scan 0.9s ease-in-out both;
   pointer-events: none;
@@ -332,7 +332,7 @@ footer .brand {
   left: 4%;
   width: 92%;
   height: 40px;
-  background: linear-gradient(transparent, #00e59960);
+  background: linear-gradient(transparent, #ff641b60);
 }
 .burn {
   pointer-events: none;
@@ -352,8 +352,7 @@ footer .brand {
     animation: none !important;
     transition: none !important;
   }
-  .trail,
-  .rain {
+  .trail {
     display: none;
   }
 }

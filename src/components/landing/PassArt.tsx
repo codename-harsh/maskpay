@@ -1,11 +1,18 @@
 import QRCode from "qrcode";
 import { LockKeyhole } from "lucide-react";
 import { Mark } from "../Brand";
+import XRay from "./XRay";
+import Flux from "./Flux";
+
+const { modules } = QRCode.create("https://maskpay-umber.vercel.app", {
+  errorCorrectionLevel: "H",
+});
+export const introPattern = Array.from(modules.data).join("");
+export const storyPatterns = ["Direct", "Masked", "Renewed"].map((label) =>
+  Array.from(QRCode.create("MaskPay demo / " + label).modules.data).join(""),
+);
 
 export function Pattern() {
-  const { modules } = QRCode.create("https://maskpay-umber.vercel.app", {
-    errorCorrectionLevel: "H",
-  });
   const n = modules.size;
   const finders = [
     [0, 0],
@@ -55,46 +62,51 @@ export function Pattern() {
   );
 }
 
-function Shield() {
+export function Shield({ prefix = "hero" }: { prefix?: string }) {
   const shape =
     "M80 8C98 20 122 27 141 31Q149 33 149 42V72C149 112 120 143 84 158Q80 160 75 158C37 142 11 112 11 72V42Q11 33 19 31C39 27 63 20 80 8Z";
   return (
     <svg className="shield" viewBox="0 0 166 176" fill="none">
       <defs>
-        <linearGradient id="tint" x1="0" y1="0" x2=".82" y2="1">
-          <stop stopColor="#d8e8f6" />
-          <stop offset=".17" stopColor="#586875" />
-          <stop offset=".43" stopColor="#28323e" />
-          <stop offset=".51" stopColor="#111b22" />
-          <stop offset=".79" stopColor="#172631" />
-          <stop offset="1" stopColor="#6b889b" />
+        <linearGradient id={prefix + "tint"} x1="0" y1="0" x2=".82" y2="1">
+          <stop stopColor="#f8e7d5" />
+          <stop offset=".17" stopColor="#766a60" />
+          <stop offset=".43" stopColor="#373431" />
+          <stop offset=".51" stopColor="#171619" />
+          <stop offset=".79" stopColor="#2a2321" />
+          <stop offset="1" stopColor="#9a7b65" />
         </linearGradient>
-        <linearGradient id="edge" x1="0" y1=".3" x2="1" y2=".67">
+        <linearGradient id={prefix + "edge"} x1="0" y1=".3" x2="1" y2=".67">
           <stop stopColor="#fff" />
-          <stop offset=".11" stopColor="#6a899d" />
+          <stop offset=".11" stopColor="#aa845e" />
           <stop offset=".38" stopColor="#f0faff" />
-          <stop offset=".67" stopColor="#334351" />
-          <stop offset=".88" stopColor="#a7c2d3" />
+          <stop offset=".67" stopColor="#574336" />
+          <stop offset=".88" stopColor="#e9b983" />
           <stop offset="1" stopColor="#fff" />
         </linearGradient>
-        <linearGradient id="glass" x1=".23" y1="0" x2=".69" y2=".88">
+        <linearGradient id={prefix + "glass"} x1=".23" y1="0" x2=".69" y2=".88">
           <stop stopColor="#fff" stopOpacity=".34" />
-          <stop offset=".5" stopColor="#afcfe7" stopOpacity=".24" />
+          <stop offset=".5" stopColor="#ffeed5" stopOpacity=".24" />
           <stop offset=".51" stopColor="#fff" stopOpacity=".04" />
-          <stop offset="1" stopColor="#4e8391" stopOpacity=".32" />
+          <stop offset="1" stopColor="#db803b" stopOpacity=".32" />
         </linearGradient>
       </defs>
       <path
         d={shape}
         transform="translate(6 7)"
         fill="#10141a"
-        stroke="url(#edge)"
+        stroke={"url(#" + prefix + "edge)"}
         strokeWidth="6"
       />
-      <path d={shape} stroke="url(#edge)" strokeWidth="7" fill="url(#tint)" />
       <path
         d={shape}
-        fill="url(#glass)"
+        stroke={"url(#" + prefix + "edge)"}
+        strokeWidth="7"
+        fill={"url(#" + prefix + "tint)"}
+      />
+      <path
+        d={shape}
+        fill={"url(#" + prefix + "glass)"}
         stroke="white"
         strokeOpacity=".84"
         strokeWidth="2"
@@ -102,7 +114,7 @@ function Shield() {
       />
       <path
         d="m52 85 20 18 38-45"
-        stroke="#005837"
+        stroke="#7c2800"
         strokeOpacity=".49"
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -110,7 +122,7 @@ function Shield() {
       />
       <path
         d="m50 81 20 18 38-45"
-        stroke="#00E599"
+        stroke="#ff6926"
         strokeLinecap="round"
         strokeLinejoin="round"
         strokeWidth="15"
@@ -121,8 +133,8 @@ function Shield() {
 
 export function PassArt() {
   return (
-    <div className="scene" id="perspective" aria-hidden="true">
-      <div className="hover-pass">
+    <div className="scene" id="perspective">
+      <div className="hover-pass" aria-hidden="true">
         <div className="tilt">
           <div className="depth" />
           <div className="pass-face">
@@ -152,6 +164,8 @@ export function PassArt() {
         </div>
         <Shield />
       </div>
+      <Flux hero />
+      <XRay />
     </div>
   );
 }

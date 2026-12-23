@@ -1,6 +1,18 @@
-# Nightfall
+# MaskPay artwork
 
-The built-in image_gen tool created [the background](../public/nightfall.webp). The QR pass, scan line, shield, rain, pointer trail and burn effect are rendered independently in code.
+## Vault
+
+The [landing backdrop](../public/vault-hall.webp) is an original ImageGen illustration of a steel vault with an amber aperture and a reflective floor. Its opening is centered at (1070, 402) in the 1774 × 887 artwork. The intro moves the room and the QR together. The QR fragments, sweep, light flare and shield are rendered separately in React Three Fiber. Small screens use a [render of the same scene](../public/vault-mobile.mp4). The lightweight fallback uses CSS and SVG. Skip, replay, pause and reduced motion are supported.
+
+## X-ray and the scroll story
+
+Hover over the hero pass to inspect the example. Click, tap or press Enter to pin the X-ray lens. Use Escape or the same control to dismiss it. The name, UPI ID and amount are fictional. The lens never reads stored profiles or uploaded images.
+
+The [stage](../public/vault-stage.webp) is an original ImageGen illustration of an empty scanner platform inside the vault. The landing page loads it as the story approaches the viewport. Scroll position drives the angle and separation of the CSS 3D plates, the scanner beam and the flight of each QR module on a canvas. The illustrative codes contain only demo labels. Reversing direction retraces the same paths. With motion paused or reduced, chapter buttons and scrolling switch directly between static poses.
+
+## Nightfall
+
+The built-in image_gen tool created [the city background](../public/nightfall.webp) for the studio and payment pages. The pointer trail and burn effect are rendered separately in code.
 
 ## Generation prompt
 

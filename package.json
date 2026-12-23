@@ -14,6 +14,7 @@
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "^5.3.1",
+    "@react-three/fiber": "^9.8.2",
     "@vercel/blob": "^3.0.1",
     "jsqr": "^1.4.0",
     "lucide-react": "^0.460.0",
@@ -21,7 +22,8 @@
     "qrcode": "^1.5.4",
     "qrcode.react": "^4.1.0",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "three": "^0.188.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
@@ -29,6 +31,7 @@
     "@types/qrcode": "^1.5.6",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/three": "^0.188.0",
     "eslint": "^9.39.5",
     "eslint-config-next": "^16.5.3",
     "postcss": "^8.4.49",

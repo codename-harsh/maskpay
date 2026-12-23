@@ -72,9 +72,13 @@ export function PointerEffects() {
         frame = requestAnimationFrame(draw);
       }
       last = performance.now();
-      const button = (e.target as Element)?.closest<HTMLElement>(".btn");
+      const button = (e.target as Element)?.closest<HTMLElement>(".btn, .features article");
       if (button) {
         const rect = button.getBoundingClientRect();
+        if(button.tagName==="ARTICLE"){
+          button.style.setProperty("--pitch",((.5-(ty-rect.y)/rect.height)*7)+"deg");
+          button.style.setProperty("--turn",(((tx-rect.x)/rect.width-.5)*9)+"deg");
+        }
         button.style.setProperty(
           "--sy",
           ((ty - rect.y) / rect.height) * 100 + "%",

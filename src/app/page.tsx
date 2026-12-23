@@ -1,3 +1,5 @@
+import Intro from "@/components/landing/Intro";
+
 import Link from "next/link";
 import {
   ArrowDown,
@@ -12,10 +14,18 @@ import {
   Users,
 } from "lucide-react";
 import { Footer } from "@/components/Brand";
-import { PassArt } from "@/components/landing/PassArt";
+import {
+  PassArt,
+  introPattern,
+  Pattern,
+  Shield,
+  storyPatterns,
+} from "@/components/landing/PassArt";
 import { Header, PauseMotion } from "@/components/landing/Controls";
 import Story from "@/components/landing/Story";
 import "./home.css";
+import "@/components/landing/xray.css";
+import "@/components/landing/story.css";
 
 export const metadata = { alternates: { canonical: "/" } };
 
@@ -77,18 +87,9 @@ export default function Home() {
   return (
     <main>
       <section className="hero">
-        <div className="rain" aria-hidden>
-          {Array.from({ length: 90 }, (_, i) => (
-            <i
-              key={i}
-              style={{
-                left: ((i * 47.21) % 136) + "%",
-                opacity: 0.04 + (i % 9) * 0.017,
-                animationDuration: 0.81 + (i % 13) / 15 + "s",
-                animationDelay: -(i * 0.137) + "s",
-              }}
-            />
-          ))}
+        <div className="vault-hall" aria-hidden="true">
+          <div className="vault-wall" />
+          <div className="vault-reflection" />
         </div>
         <Header />
         <div className="hero-body wrap">
@@ -120,10 +121,15 @@ export default function Home() {
           <a href="#how">
             Scroll to explore <ArrowDown size={16} />
           </a>
+          <Intro pattern={introPattern}>
+            <Pattern />
+          </Intro>
           <PauseMotion />
         </div>
       </section>
-      <Story />
+      <Story patterns={storyPatterns}>
+        <Shield prefix="chapter" />
+      </Story>
       <section id="features">
         <div className="wrap">
           <span className="eyebrow">Features</span>
