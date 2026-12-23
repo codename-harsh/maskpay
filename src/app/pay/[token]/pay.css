@@ -1,0 +1,62 @@
+.payment {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 26px;
+  min-height: 100svh;
+  padding: 40px 0;
+  background:
+    linear-gradient(#0206096b, #050911c4),
+    url(/nightfall.webp) center/cover;
+}
+.payment section {
+  animation: arrive 0.55s;
+  width: min(91%, 430px);
+  padding: 38px 30px;
+  text-align: center;
+  background: #0e1218ea;
+  backdrop-filter: blur(22px);
+  border-radius: 6px;
+  border: 1px solid #8397a544;
+  box-shadow: 0 16px 54px #0007;
+  overflow-wrap: anywhere;
+}
+.payment h1 {
+  font-size: 34px;
+  line-height: 1.1;
+  letter-spacing: -0.055em;
+  font-weight: 560;
+  margin: 16px 0 7px;
+}
+.payment strong {
+  display: block;
+  font-size: 30px;
+  letter-spacing: -0.045em;
+  margin-top: 22px;
+}
+.payment p {
+  margin-top: 16px;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.payment .btn {
+  margin-top: 24px;
+  width: 100%;
+}
+.payment small {
+  display: block;
+  color: var(--muted);
+  margin-top: 24px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+  line-height: 1.5;
+}
+.payment section > svg {
+  margin-top: 15px;
+  width: min(100%, 240px);
+  height: auto;
+  border-radius: 5px;
+}

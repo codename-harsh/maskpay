@@ -1,14 +1,169 @@
-import type { Metadata } from "next";
-import BurnLanding from "@/components/landing/BurnLanding";
+import Link from "next/link";
+import {
+  ArrowDown,
+  ArrowRight,
+  CircleOff,
+  Clock3,
+  EyeOff,
+  Plus,
+  ScanLine,
+  ShieldCheck,
+  Split,
+  Users,
+} from "lucide-react";
+import { Footer } from "@/components/Brand";
+import { PassArt } from "@/components/landing/PassArt";
+import { Header, PauseMotion } from "@/components/landing/Controls";
+import Story from "@/components/landing/Story";
+import "./home.css";
 
-export const metadata: Metadata = {
-  title: "MaskPay: a payment QR that burns after use",
-  description:
-    "Seal your UPI ID inside an AES-256-GCM token and share QR passes that expire on a timer or after a set number of scans.",
-};
+export const metadata = { alternates: { canonical: "/" } };
 
-export default function HomePage() {
-  // AppShell suppresses the global header on "/".
-  // BurnLanding renders its own nav (showNav=true) and handles sticky scroll.
-  return <BurnLanding showNav={true} dashboardHref="/dashboard" />;
+const features = [
+  [
+    EyeOff,
+    "Mask your ID",
+    "The shared QR contains a link. Your UPI ID stays out of the image and URL.",
+  ],
+  [
+    Clock3,
+    "Set an expiry",
+    "Choose how long a pass works, from a few minutes to a full day.",
+  ],
+  [
+    ScanLine,
+    "Limit uses",
+    "Choose how many times the pass can hand out a UPI payment link.",
+  ],
+  [
+    CircleOff,
+    "Revoke access",
+    "Disable an active link or replace it with a fresh QR from your studio.",
+  ],
+  [
+    Split,
+    "Split a bill",
+    "Add a tip, choose the group size and share one QR with the amount per person.",
+  ],
+  [
+    Users,
+    "Reuse profiles",
+    "Save your UPI IDs on this browser and switch between them in a few taps.",
+  ],
+] as const;
+const faq = [
+  [
+    "What does MaskPay hide?",
+    "A masked QR and its link keep your full UPI ID out of public view. Anyone with an active link can request the payment details, including your UPI ID. Their payment app may show your registered name. Use a display name and note you’re happy to share.",
+  ],
+  [
+    "How do I scan a MaskPay QR?",
+    "Use your phone’s camera or a QR reader that opens web links. Review the pass and continue to an installed UPI app. Some payment apps only scan direct UPI codes. You can create a direct QR in the studio, which includes your full ID and has no access controls.",
+  ],
+  [
+    "What counts as a use?",
+    "Each successful request for a UPI link counts once, even if the person cancels in their payment app. Viewing the pass is free. Expiry and revocation stop new requests. Anyone who already has your details can still reuse them.",
+  ],
+  [
+    "Where is my information stored?",
+    "Your browser reads the image locally. For masked passes, the server encrypts the payment details and stores them in private Vercel storage. Passes expire within 24 hours. Storage cleanup is scheduled one day after the last change, rounded to UTC midnight. Recent passes and their management keys are saved on this browser. Saved profiles remain here until you delete them or clear site data.",
+  ],
+  [
+    "Does MaskPay process payments?",
+    "MaskPay prepares a payment request. Always check the recipient and amount in your UPI app before approving it. Only your bank or payment app can confirm a transfer. MaskPay never asks for your PIN.",
+  ],
+];
+export default function Home() {
+  return (
+    <main>
+      <section className="hero">
+        <div className="rain" aria-hidden>
+          {Array.from({ length: 90 }, (_, i) => (
+            <i
+              key={i}
+              style={{
+                left: ((i * 47.21) % 136) + "%",
+                opacity: 0.04 + (i % 9) * 0.017,
+                animationDuration: 0.81 + (i % 13) / 15 + "s",
+                animationDelay: -(i * 0.137) + "s",
+              }}
+            />
+          ))}
+        </div>
+        <Header />
+        <div className="hero-body wrap">
+          <div className="pitch">
+            <div className="eyebrow">
+              <ShieldCheck size={17} strokeWidth={1.8} /> UPI privacy studio
+            </div>
+            <h1>
+              Your UPI QR,
+              <br />
+              <em>masked.</em>
+            </h1>
+            <p>
+              Turn your UPI QR into a private, expiring pass. Set use limits and
+              revoke access anytime.
+            </p>
+            <div className="hero-actions">
+              <Link href="/dashboard" className="btn large">
+                Mask my QR <ArrowRight size={21} />
+              </Link>
+              <a href="#how" className="btn light large">
+                <span className="play" aria-hidden="true" /> How it works
+              </a>
+            </div>
+          </div>
+          <PassArt />
+        </div>
+        <div className="hero-bottom wrap">
+          <a href="#how">
+            Scroll to explore <ArrowDown size={16} />
+          </a>
+          <PauseMotion />
+        </div>
+      </section>
+      <Story />
+      <section id="features">
+        <div className="wrap">
+          <span className="eyebrow">Features</span>
+          <h2>
+            Sharing on <em>your terms.</em>
+          </h2>
+          <div className="features">
+            {features.map(([Icon, title, copy]) => (
+              <article key={title}>
+                <Icon size={29} strokeWidth={1.6} />
+                <h3>{title}</h3>
+                <p>{copy}</p>
+              </article>
+            ))}
+          </div>
+          <Link className="btn large" href="/dashboard">
+            Open studio <ArrowRight size={20} />
+          </Link>
+        </div>
+      </section>
+      <section id="faq" className="wrap">
+        <div>
+          <span className="eyebrow">FAQ</span>
+          <h2>
+            Common <em>questions.</em>
+          </h2>
+        </div>
+        <div>
+          {faq.map(([q, a]) => (
+            <details key={q}>
+              <summary>
+                {q}
+                <Plus size={20} />
+              </summary>
+              <p>{a}</p>
+            </details>
+          ))}
+        </div>
+      </section>
+      <Footer />
+    </main>
+  );
 }

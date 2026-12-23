@@ -1,12 +1,21 @@
-import { NextRequest, NextResponse } from "next/server";
-import { cacheEngine } from "@/lib/redis";
+import { handle, jsonBody } from "@/lib/api";
+import { access } from "@/lib/passes";
 
-export async function GET(req: NextRequest) {
-  const { searchParams } = new URL(req.url);
-  const vaultId = searchParams.get("vaultId");
-  if (!vaultId) {
-    return NextResponse.json({ events: [] });
-  }
-  const events = await cacheEngine.getSoundboxEvents(vaultId);
-  return NextResponse.json({ events });
+// A pass owner can read aggregate handoff activity. No device or payer history.
+export function POST(request: Request) {
+  return handle(request, async () => {
+    const { token, ownerKey } = await jsonBody(request);
+    return access(token, "events", ownerKey);
+  });
+}
+
+export function GET(request: Request) {
+  return handle(request, async () => {
+    const token = new URL(request.url).searchParams.get("token");
+    return access(
+      token,
+      "events",
+      request.headers.get("authorization")?.replace(/^Bearer /, ""),
+    );
+  });
 }

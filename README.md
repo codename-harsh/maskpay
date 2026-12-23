@@ -1,163 +1,110 @@
-﻿<div align="center">
+# MaskPay
 
-# MaskPay — Dynamic UPI Privacy Studio & Pass Generator
+[Open MaskPay](https://maskpay-umber.vercel.app) · [Launch the studio](https://maskpay-umber.vercel.app/dashboard) · [Build notes](./docs/visuals.md)
 
-**Stop exposing your raw static UPI QR in public. Mint auto-expiring, amount-locked, multi-persona UPI passes in seconds.**
+MaskPay turns a UPI payment QR or ID into a short-lived, revocable web pass. A freelancer can share a time-limited request with a client, or a group can split a bill and reuse one QR for several handoffs.
 
-[![Live Demo](https://img.shields.io/badge/Live_Production-maskpay--umber.vercel.app-ffffff?style=for-the-badge&logo=vercel&logoColor=black)](https://maskpay-umber.vercel.app/dashboard)
-[![Next.js](https://img.shields.io/badge/Next.js-15-000000?style=for-the-badge&logo=next.js&logoColor=white)](https://nextjs.org/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.0-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-38B2AC?style=for-the-badge&logo=tailwind-css&logoColor=white)](https://tailwindcss.com/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-emerald?style=for-the-badge)](./LICENSE)
+![MaskPay landing page with an interactive QR card over a midnight skyline](./public/maskpay.jpg)
 
-[**Launch Live Studio**](https://maskpay-umber.vercel.app/dashboard) • [**Connect with Author on LinkedIn**](https://www.linkedin.com/in/codenameharsh07/)
+## Try it
 
-</div>
+1. Upload, drop or paste a UPI QR image in the studio. Alternatively, type a UPI ID and a public display name.
+2. Review the recipient. Set an amount or use **Split bill**. Choose a lifetime and a use limit.
+3. Select **Create masked QR**. Save a printable PNG or copy the link.
+4. Scan with a phone camera. The preview shows the display name, amount and masked ID. Continuing to a UPI app consumes one use.
+5. Reopen **Recent passes** in the creator's browser to replace or revoke a pass.
 
----
+For a local demonstration, use a fictional ID such as `demo@invalid` and stop before authorizing any payment.
 
-## Problem Statement
+## What masking protects
 
-In India's UPI ecosystem, sharing a static QR code on storefronts, freelance invoices, livestreams, or classified listings permanently exposes your **raw Virtual Payment Address (VPA)**—frequently tied to your personal mobile number—to anyone with a scanner.
+| Property | Masked pass | Direct UPI |
+| --- | --- | --- |
+| QR contents | Opaque web link | UPI URI including the full payment ID |
+| Scanner | Phone camera or web QR reader | UPI app |
+| Payment data | Encrypted server record with a bounded lifetime | Generated in the browser |
+| Access controls | Expiry, optional use limit, replacement and revocation | None |
 
-Standard banking QRs also lack:
-- **Session Expiry (TTL):** Once shared on WhatsApp or Discord, a static QR remains valid forever.
-- **Locked Per-Head Split Calculation:** Splitting a group restaurant bill requires manual math.
-- **Persona Switching:** Freelancers and creators juggle personal, studio, and group collection aliases manually.
+A valid link lets anyone request the payment ID. A payer may also see the registered name in their UPI app. Expiry and revocation stop future handoffs through MaskPay. They cannot erase an ID or URI already obtained by someone else. A display name comes from the pass creator. Verify the recipient and amount in the payment app.
 
-**MaskPay** solves pre-transaction exposure and static QR limitations through a client-side cryptographic pass studio.
+MaskPay rebuilds a request from the address, display name, amount and note. It does not preserve merchant signatures or invoice-specific fields. The amount is a prefill. MaskPay has no bank or settlement integration. **Soundbox** announces requests for UPI details, including requests that never result in a payment.
 
----
+## Architecture
 
-## System Architecture & Flowcharts
-
-### 1. High-Level Component & Routing Architecture
-
-```mermaid
-flowchart TD
-    subgraph Client["MaskPay Client Studio (Next.js App Router)"]
-        UI["Interactive Pass Studio\n(Studio / Split Bill / Personas)"]
-        Vault["LocalStorage Persona Vault\n(Zero-Server PII Storage)"]
-        Canvas["HTML5 Canvas Pass Engine\n(720x960 Branded PNG Exporter)"]
-        Speech["Web Speech API\n(Instant Voice Soundbox)"]
-    end
-
-    subgraph Modes["Dual Routing Engine"]
-        ModeB["Mode B: Direct UPI Intent\nupi://pay?pa=...&am=...&cu=INR"]
-        ModeA["Mode A: Web-Shield Proxy\n/pay/[token]?exp=...&lim=..."]
-    end
-
-    subgraph Payer["Payer Scanning Device"]
-        UPIApp["Native UPI Apps\n(GPay / PhonePe / Paytm / FamPay)"]
-        ShieldPage["MaskPay Verification Shield\n(TTL & Expiry Gatekeeper)"]
-    end
-
-    UI <--> Vault
-    UI --> Canvas
-    UI --> Speech
-    UI --> ModeB
-    UI --> ModeA
-
-    ModeB ==>|"QR Scan via UPI App"| UPIApp
-    ModeA ==>|"Camera / Lens Scan"| ShieldPage
-    ShieldPage ==>|"If Token Valid (< TTL)"| UPIApp
-    ShieldPage -.->|"If Expired / Revoked"| Blocked["Pass Revoked Screen"]
-```
-
----
-
-### 2. End-to-End Payment Pass Lifecycle (Sequence Flow)
+Next.js App Router · React · TypeScript · private Vercel Blob · Canvas · CSS 3D · Playwright
 
 ```mermaid
 sequenceDiagram
-    autonumber
-    actor Creator as Pass Creator
-    participant Studio as MaskPay Studio
-    participant Shield as Web-Shield (/pay/[token])
-    actor Payer as Payer
-    participant NPCI as UPI App (GPay/PhonePe)
-
-    Creator->>Studio: Configures Alias, Amount Lock, & TTL Timer (e.g. 15m)
-    Studio->>Studio: Generates Ephemeral Token (mp_8f92a1c0) & High-Contrast QR
-    Creator->>Payer: Shares QR Pass (or Downloads Branded PNG Card)
-    
-    alt Mode A: Web-Shield Proxy Scan
-        Payer->>Shield: Scans QR via Camera / Shares Link
-        Shield->>Shield: Validates Timestamp against Expiry (exp > Date.now())
-        alt Pass is Active
-            Shield-->>Payer: Displays Masked VPA (69******@upi) & Locked Amount
-            Payer->>NPCI: Clicks "Pay via UPI App" (Triggers Deep Link Intent)
-        else Pass Expired or Killed
-            Shield-->>Payer: Renders "PASS REVOKED / EXPIRED" Block
-        end
-    else Mode B: Direct UPI App Scan
-        Payer->>NPCI: Scans QR Directly Inside GPay / PhonePe
-        NPCI-->>Payer: Pre-fills Locked Amount & Payment Note Automatically
-    end
+  participant C as Creator
+  participant UI as Studio
+  participant API as Next.js
+  participant DB as Private Blob
+  participant P as Payer
+  C->>UI: QR image or UPI ID
+  UI->>UI: Decode locally and review
+  UI->>API: Validated payment fields and limits
+  API->>DB: Create encrypted record
+  API-->>UI: Share token and separate owner key
+  UI-->>P: QR or link with share token only
+  P->>API: Open preview
+  API-->>P: Masked payment details
+  P->>API: Request a handoff
+  API->>DB: Read latest state and conditionally advance count
+  API-->>P: UPI URI only after a successful update
+  UI->>API: Replace or revoke with owner key
+  API->>DB: Conditional update invalidates old link
 ```
 
----
+- The browser decodes images with jsQR. Only the reviewed fields go to the server when creating a masked pass. Direct QR creation stays local.
+- The share token has a random record ID and a random share secret. The server stores hashes of the share and management secrets inside the encrypted record. AES-256-GCM binds each record to its ID. The encryption key stays in the server environment.
+- Every handoff checks the server clock, revocation, secret and use limit. A conditional write with the current ETag prevents two simultaneous requests from spending the last use. A busy record can return HTTP 409. The server bypasses the Blob CDN cache on reads.
+- Passes last at most 24 hours. Blob cleanup is scheduled for one day after the last write, rounded to UTC midnight. Server expiry takes effect before physical deletion.
+- Opt-in profiles contain the raw UPI ID in browser storage. Recent passes include management keys and public pass data. They are pruned on subsequent studio access. Anyone with access to the browser profile can manage them. Clearing browser data removes local control. It does not revoke an existing link.
+- The landing page uses layered 3D transforms, pointer tracking, a four-stage scroll walkthrough and a canvas particle animation. The studio renders real payment codes with a four-module quiet zone.
 
-## Core Features & Engineering Matrix
+## Run locally
 
-| Module | Capability | Engineering Implementation |
-| :--- | :--- | :--- |
-| **Dynamic QR Pass Studio** | Real-time generation of scannable UPI passes with custom display aliases, locked rupee amounts, and transaction notes. | Built on `qrcode` canvas data-URI encoding with Medium (`M`) error-correction for instant dark/light contrast recognition. |
-| **Ephemeral TTL & Kill Switch** | Auto-rotates pass tokens every `15m`, `30m`, `1h`, or `24h`, plus an instant **Kill QR** panic button. | Deterministic countdown hook with automatic token regeneration (`mp_[hex]`) and state revocation. |
-| **Group Split-Bill Engine** | Computes exact per-person shares with optional tip percentages (`+5%`, `+10%`, `+15%`) and locks the QR scan limit to headcount. | Reactive ceiling math (`Math.ceil`) bound directly to the URI `&am=` parameter and scan burn counter. |
-| **Multi-Persona Identity Vault** | One-click switching between *Personal*, *Freelance*, and *Squad Pool* UPI profiles. | Client-side `localStorage` persistence (`maskpay_personas_v2`) ensuring zero server-side database leaks. |
-| **Physical Pass Poster Export** | Downloads a high-resolution `720x960` Apple-Wallet-inspired merchant standee PNG. | Native HTML5 `CanvasRenderingContext2D` vector drawing with custom typography and rounded geometry. |
-| **Merchant Voice Soundbox** | Audible pass confirmation announcing the active alias and locked rupee amount. | Browser-native `window.speechSynthesis` (`SpeechSynthesisUtterance`) with zero external audio assets. |
+Use Node.js 24 and npm. No account or cloud credentials are required for local development.
 
----
-
-## Architectural Transparency: Pre-Transaction Privacy vs. NPCI Settlement
-
-1. **What MaskPay Protects (Pre-Transaction Shielding):**
-   - Prevents casual QR scraping, shoulder-surfing, and permanent link abuse by wrapping raw parameters inside time-bound Web-Shield URLs (`/pay/[token]`) and masked visual cards (`69******@upi`).
-   - Ensures your personal VPA is **never stored on any external backend database**—all state lives strictly in your browser's local memory and signed URL parameters.
-2. **Protocol Boundary (NPCI Final Settlement):**
-   - Per RBI and NPCI anti-fraud compliance, when a payer transitions into their banking app (GPay/PhonePe) to authorize their UPI PIN, the banking network performs a mandatory payee name lookup against the settlement VPA. Full settlement-layer anonymity requires a licensed RBI Payment Aggregator (PA) merchant escrow account.
-
----
-
-## Tech Stack
-
-- **Framework:** [Next.js 15](https://nextjs.org/) (App Router, Client Components)
-- **Language:** [TypeScript](https://www.typescriptlang.org/) (Strict Mode)
-- **Styling & Motion:** [Tailwind CSS](https://tailwindcss.com/) (Custom Obsidian/Titanium/Midnight finishes & ambient glow micro-interactions)
-- **QR Engine:** [`qrcode`](https://www.npmjs.com/package/qrcode) (Standards-compliant `upi://pay` URI & Web-Shield encoding)
-- **Deployment:** [Vercel](https://vercel.com/) Edge Network
-
----
-
-## Getting Started Locally
-
-```bash
-# 1. Clone the repository
-git clone https://github.com/codenameharsh/maskpay.git
-cd maskpay
-
-# 2. Install dependencies
-npm install
-
-# 3. Start the development server
+```sh
+npm ci
 npm run dev
 ```
 
-Open **`http://localhost:3000/dashboard`** in your browser to launch the studio.
+Open [localhost:3000](http://localhost:3000). The in-memory store is for one local server process. Restarting it drops all local passes. For multi-process or hosted workloads, connect private storage.
 
----
+## Checks
 
-## Author & Architect
+```sh
+npm run lint
+npm test
+npm run build
+npm run check
+npx playwright install chromium
+npm run test:e2e
+```
 
-Crafted by **Harsh (`@codenameharsh07`)** — Full-Stack Developer focused on privacy-first fintech utilities and high-craft web interfaces.
+The browser suite imports a generated fixture, decodes the actual downloaded PNG, compares it with the clipboard, opens the pass in another browser context and exercises the management controls. It also covers the mobile split flow, reduced motion and invalid input. Set `TEST_BROWSER=msedge` to use an installed Microsoft Edge. `TEST_BASE_URL` targets a deployed test environment and creates short-lived sample passes.
 
-- **LinkedIn:** [linkedin.com/in/codenameharsh07](https://www.linkedin.com/in/codenameharsh07/)
-- **Live Product:** [maskpay-umber.vercel.app](https://maskpay-umber.vercel.app/dashboard)
+## Deployment
 
----
+Connect a **private** Vercel Blob store and configure `BLOB_READ_WRITE_TOKEN` and a random server-only `ENCRYPTION_MASTER_KEY` in the same environment. Generate a key with `openssl rand -hex 32`. Changing the key makes outstanding records unreadable. Keep the same key across deployments that share storage. Vercel deployments fail closed when storage is missing.
 
-## License
+The current burst guard operates per server instance. Before opening a large campaign, configure distributed rate limits at the edge, monitor storage quotas and test the UPI handoff with your target mobile apps. Never log request bodies, owner keys or complete pass links in analytics.
 
-Distributed under the **MIT License**. See [`LICENSE`](./LICENSE) for more information.
+### API
+
+| Request | Purpose |
+| --- | --- |
+| `POST /api/qr/generate` | Accepts `vpa`, `alias`, optional string `amount` and `note`, integer `minutes` and `limit`. A zero limit means unlimited handoffs. |
+| `GET /api/resolve/[token]` | Preview without consuming a use |
+| `POST /api/resolve/[token]` | Consume a use and return a UPI URI |
+| `POST /api/qr/rotate` | Replace a pass with `token` and `ownerKey` |
+| `POST /api/qr/revoke` | Disable a pass with `token` and `ownerKey` |
+| `POST /api/events` | Read the pass's aggregate use count with `token` and `ownerKey` |
+
+Legacy links that trusted payment fields in the query string are retired. Recreate them in the studio. External integrations must use the current request and response formats.
+
+## Author
+
+Built by [Harshvardhan Singh](https://www.linkedin.com/in/codenameharsh07/) · [GitHub](https://github.com/codename-harsh) · [MIT license](./LICENSE)

@@ -1,7 +1,11 @@
 node_modules
 .next
 .vercel
-.env*.local
-
-.vercel
 .env*
+!.env.example
+*.tsbuildinfo
+test-results
+playwright-report
+.tmp
+docs/resume.md
+next-env.d.ts

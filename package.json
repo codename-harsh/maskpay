@@ -6,28 +6,34 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "eslint .",
+    "check": "tsc --noEmit",
+    "test": "tsx --test tests/passes.test.ts",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
-    "@types/qrcode": "^1.5.6",
-    "@upstash/redis": "^1.34.3",
-    "framer-motion": "^11.11.17",
-    "html-to-image": "^1.11.11",
+    "@fontsource-variable/dm-sans": "^5.3.1",
+    "@vercel/blob": "^3.0.1",
     "jsqr": "^1.4.0",
     "lucide-react": "^0.460.0",
-    "next": "^16.4.6",
+    "next": "^16.5.3",
     "qrcode": "^1.5.4",
     "qrcode.react": "^4.1.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@types/node": "^20",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "autoprefixer": "^10.4.20",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.5.3",
     "postcss": "^8.4.49",
-    "tailwindcss": "^3.4.17",
+    "prettier": "^3.10.3",
+    "sharp": "^0.35.6",
+    "tsx": "^4.23.16",
     "typescript": "^5"
   }
 }

@@ -1,0 +1,700 @@
+.studio {
+  min-height: 100svh;
+  isolation: isolate;
+  position: relative;
+  padding-bottom: 1px;
+}
+.studio:before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 100%;
+  z-index: -1;
+  background:
+    linear-gradient(#0509176b, #09090b 97%),
+    url(/nightfall.webp) center / cover;
+}
+.studio header,
+.studio header a,
+.studio-heading,
+.studio-heading div,
+.studio-heading button,
+.quick,
+.quick button,
+.tools,
+.tools button,
+.segments,
+.segments button,
+.output-buttons,
+.usage,
+.usage span,
+.modal-head,
+.row,
+.drop {
+  display: flex;
+  align-items: center;
+}
+.studio header,
+.studio-heading,
+.quick,
+.usage,
+.modal-head,
+.row {
+  justify-content: space-between;
+}
+.studio header {
+  height: 88px;
+}
+.studio header a:last-child {
+  gap: 7px;
+  font-size: 15px;
+  font-weight: 520;
+}
+.workbench {
+  width: min(90%, 1080px);
+  margin: auto;
+  padding: 20px 0 64px;
+  animation: arrive 0.6s;
+}
+.studio-heading {
+  margin-bottom: 23px;
+}
+.studio-heading h1 {
+  font-size: clamp(48px, 5vw, 70px);
+  letter-spacing: -0.075em;
+  font-weight: 510;
+  line-height: 1.1;
+}
+.studio-heading em {
+  font-style: normal;
+  font-weight: 610;
+  letter-spacing: -0.035em;
+  font-size: 1.1em;
+  color: #ff7847;
+}
+.studio-heading div {
+  gap: 24px;
+}
+.quick.author {
+  margin: 24px 0 0;
+  color: #ff774a;
+}
+@media (max-width: 530px) {
+  .studio-heading div {
+    gap: 15px;
+  }
+  .studio-heading div button {
+    font-size: 13px;
+  }
+}
+@media (max-width: 355px) {
+  .studio-heading div {
+    gap: 10px;
+  }
+  .studio-heading div button svg {
+    display: none;
+  }
+}
+.studio-heading button,
+.quick button,
+.tools button {
+  gap: 7px;
+  font-weight: 570;
+  font-size: 15px;
+  padding: 6px 0;
+}
+.studio-heading button:hover,
+.quick button:hover,
+.tools button:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.studio-heading button svg,
+.segments svg,
+.tools svg,
+.quick svg {
+  width: 17px;
+  height: 17px;
+}
+.workspace {
+  background: #111114f2;
+  border: 1px solid #8098a537;
+  box-shadow:
+    0 20px 70px #0008,
+    0 5px 12px #0002;
+  border-radius: 6px;
+  display: grid;
+  grid-template-columns: 54% 46%;
+  overflow: clip;
+  backdrop-filter: blur(22px);
+}
+.workspace > form {
+  padding: clamp(24px, 3vw, 44px);
+  min-width: 0;
+}
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  font-size: 14px;
+  font-weight: 580;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.segments {
+  background: #09090b;
+  border-radius: 6px;
+  padding: 4px;
+  gap: 4px;
+}
+.segments button {
+  display: flex;
+  align-items: center;
+  padding-inline: 4px;
+  flex: 1;
+  min-height: 40px;
+  justify-content: center;
+  gap: 6px;
+  color: #adb3bc;
+  font-size: 14px;
+  letter-spacing: -0.015em;
+  border-radius: 6px;
+  transition:
+    color 0.2s,
+    background 0.3s;
+}
+.segments button[aria-pressed="true"] {
+  box-shadow:
+    0 1px 6px #0009,
+    inset 0 0 0 1px #ffffff18;
+  background: #26282c;
+  color: var(--ink);
+}
+.drop {
+  justify-content: center;
+  padding: 21px 10px;
+  gap: 15px;
+  border-radius: 6px;
+  border: 1.4px dashed #525961;
+  color: #ff7847;
+  background: #15181c;
+  transition: background 0.25s;
+  font-weight: 440;
+}
+.drop b {
+  font-weight: 680;
+}
+.drop small {
+  display: block;
+  color: var(--muted);
+  margin-top: 3px;
+  font-size: 12px;
+}
+.drop:hover,
+.drop.drag {
+  background: #27282b;
+}
+.pair {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.pair input,
+.pair select {
+  display: block;
+  margin-top: 7px;
+  min-height: 46px;
+  width: 100%;
+  border-radius: 6px;
+  background: #0b0c0f;
+  border: 1px solid #31333b;
+  padding: 10px 13px;
+  font-weight: 430;
+  font-size: 15px;
+  text-overflow: ellipsis;
+}
+.pair input::placeholder {
+  color: #888c93;
+}
+.pair input:focus,
+.pair select:focus {
+  outline: 3px solid #ff4d0024;
+  border-color: #ff4d00;
+}
+.quick {
+  margin-block: -13px -9px;
+}
+.quick button {
+  font-size: 13px;
+  color: #ff7847;
+  gap: 5px;
+}
+.quick svg {
+  width: 15px;
+}
+.guidance,
+.output p,
+.modal p,
+.notice,
+.error {
+  font-size: 13px;
+  line-height: 1.5;
+  letter-spacing: -0.005em;
+  font-weight: 440;
+  color: var(--muted);
+}
+.submit {
+  min-height: 52px;
+}
+.error,
+.notice {
+  margin-top: 12px;
+  color: #69ecc6;
+  font-weight: 560;
+  overflow-wrap: anywhere;
+}
+.error,
+.danger {
+  color: #ff8466;
+}
+.output {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  min-width: 0;
+  position: relative;
+  padding: 32px 22px;
+  isolation: isolate;
+  text-align: center;
+  overflow-wrap: anywhere;
+  animation: arrive 0.5s;
+}
+.output:before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background:
+    linear-gradient(#13141788 32%, #06080b80 68%, #090a0c),
+    url(/nightfall.webp) center/cover;
+}
+.pass-status {
+  margin: 0 0 19px;
+  font-size: 11px;
+  letter-spacing: 0.16em;
+}
+.ticket {
+  padding: 22px 25px;
+  border-radius: 6px;
+  box-shadow:
+    0 15px 36px #0008,
+    0 2px 5px #0005,
+    inset 0 1px 3px #e6f8ff40;
+  border: 1px solid #a5bfd050;
+  background: linear-gradient(145deg, #25323cd4, #101319f2, #0b0d10e0);
+  width: min(100%, 316px);
+  backdrop-filter: blur(24px);
+}
+.ticket b,
+.ticket strong {
+  font-size: 22px;
+  letter-spacing: -0.04em;
+  font-weight: 630;
+  display: block;
+  line-height: 1.18;
+}
+.ticket .id,
+.ticket .note {
+  font-size: 14px;
+  margin-top: 5px;
+  color: #bdc9d8;
+}
+.draft-qr,
+.real-qr {
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: min(100%, 240px);
+  height: auto;
+  aspect-ratio: 1;
+  margin: 17px auto;
+}
+.draft-qr {
+  position: relative;
+  flex-direction: column;
+  gap: 14px;
+  background: #101216;
+  color: #97a9b7;
+  font-size: 13px;
+  padding-inline: 10px;
+}
+.draft-qr .mark {
+  position: absolute;
+  top: calc(50% - 15px);
+  transform: translateY(-50%);
+  width: 40px;
+}
+.real-qr {
+  animation: arrive 0.4s;
+}
+.usage {
+  margin-top: 17px;
+  border-top: 1px dashed #e1eff933;
+  padding-top: 14px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.usage span {
+  gap: 6px;
+}
+.output > p {
+  max-width: 310px;
+  margin-top: 22px;
+  color: #c8d3e1;
+  font-weight: 520;
+  text-wrap: balance;
+}
+.output-buttons,
+.tools {
+  justify-content: center;
+  gap: 13px;
+  flex-wrap: wrap;
+  margin-top: 17px;
+}
+.output-buttons .btn {
+  min-height: 44px;
+  padding-inline: 18px;
+  font-size: 14px;
+  gap: 8px;
+}
+.tools {
+  margin-top: 12px;
+}
+.tools button {
+  font-size: 13px;
+  gap: 5px;
+}
+.tools svg {
+  width: 15px;
+}
+.notice:empty {
+  display: none;
+}
+.confirmation {
+  border-radius: 6px;
+  background: #151719;
+  margin-top: 12px;
+  padding: 12px 18px;
+  font-size: 14px;
+}
+.confirmation button {
+  margin: 8px 12px 0;
+  font-weight: 650;
+}
+dialog {
+  color: var(--ink);
+  width: min(90%, 460px);
+  max-height: 80svh;
+  border: 1px solid #a5bfd050;
+  border-radius: 6px;
+  background: #111114;
+  box-shadow: 0 16px 60px #0008;
+  padding: 0;
+}
+dialog[open] {
+  animation: arrive 0.3s;
+}
+dialog::backdrop {
+  background: #020509b5;
+  backdrop-filter: blur(6px);
+}
+.modal {
+  padding: 28px;
+}
+.modal-head {
+  margin-bottom: 20px;
+}
+.modal h2 {
+  margin: 0;
+  letter-spacing: -0.045em;
+  font-weight: 560;
+  font-size: 27px;
+}
+.modal p {
+  font-size: 15px;
+  margin-block: 10px;
+}
+.modal .segments {
+  margin-top: 7px;
+}
+.row {
+  padding: 14px 0;
+  gap: 15px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+.row button:first-child {
+  display: grid;
+  gap: 5px;
+  flex: 1;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.row b {
+  font-size: 17px;
+}
+.split-summary strong {
+  font-size: 21px;
+  letter-spacing: -0.035em;
+}
+@media (max-width: 940px) {
+  .workbench {
+    width: 94%;
+  }
+  .workspace {
+    grid-template-columns: 53% 47%;
+  }
+  .output {
+    padding: 23px 15px;
+  }
+  .output-buttons {
+    gap: 9px;
+  }
+  .output-buttons .btn {
+    padding-inline: 13px;
+  }
+}
+@media (max-width: 760px) {
+  .workbench {
+    width: 92%;
+    max-width: 560px;
+    padding: 12px 0 40px;
+  }
+  .studio header {
+    height: 75px;
+  }
+  .studio header a:last-child {
+    font-size: 13px;
+  }
+  .workspace {
+    grid-template-columns: 100%;
+    border-radius: 6px;
+  }
+  .studio-heading {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 13px;
+    margin: 0 2% 12px;
+  }
+  .studio-heading button {
+    font-size: 14px;
+  }
+  .workspace > form {
+    padding: 21px 18px 27px;
+  }
+  .output {
+    padding-block: 29px;
+  }
+  .pair input,
+  .pair select {
+    font-size: 16px;
+    padding-inline: 9px;
+  }
+  .pair {
+    gap: 11px;
+  }
+  .stack {
+    gap: 17px;
+  }
+  .segments button {
+    font-size: 13px;
+  }
+  .drop {
+    gap: 9px;
+  }
+  .quick {
+    margin-block: -9px;
+  }
+}
+@media (max-width: 385px) {
+  .workspace > form {
+    padding-inline: 12px;
+  }
+  .segments button {
+    font-size: 12px;
+  }
+  .segments svg {
+    display: none;
+  }
+  .drop svg {
+    width: 19px;
+  }
+  .drop small {
+    font-size: 11px;
+  }
+  .drop {
+    font-size: 13px;
+  }
+  .quick button {
+    font-size: 12px;
+  }
+  .modal {
+    padding: 17px;
+  }
+}
+.pass-status svg,
+.usage span:first-child {
+  color: var(--mint);
+}
+.ticket .id,
+.usage {
+  font-family: Consolas, monospace;
+}
+.output:before {
+  border-left: 1px solid var(--line);
+}
+.studio-heading em {
+  color: var(--accent);
+}
+.pass-screen {
+  position: relative;
+  width: min(100%, 240px);
+  margin: 17px auto;
+}
+.pass-screen .real-qr {
+  margin: 0;
+}
+.output {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  min-height: min(100%, 690px);
+}
+.workspace {
+  background-color: var(--panel);
+}
+@media (min-width: 960px) and (max-height: 920px) {
+  .studio header {
+    height: 72px;
+  }
+  .workbench {
+    padding-top: 0;
+  }
+  .studio-heading {
+    margin-bottom: 18px;
+  }
+  .studio-heading h1 {
+    font-size: 48px;
+  }
+  .workspace > form {
+    padding: 26px 35px;
+  }
+  .stack {
+    gap: 16px;
+  }
+  .quick {
+    margin-block: -8px;
+  }
+  .drop {
+    padding: 16px;
+  }
+  .output {
+    padding-block: 25px;
+    min-height: min(100%, 650px);
+  }
+}
+@media (min-width: 960px) and (max-height: 795px) {
+  .studio header {
+    height: 62px;
+  }
+  .studio-heading {
+    margin-bottom: 12px;
+  }
+  .studio-heading h1 {
+    font-size: 39px;
+  }
+  .workspace > form {
+    padding: 20px 33px;
+  }
+  .stack {
+    gap: 13px;
+  }
+  .pair input,
+  .pair select {
+    padding-block: 7px;
+    min-height: 39px;
+    margin-top: 4px;
+  }
+  .drop {
+    padding: 10px;
+  }
+  .output {
+    padding-block: 14px;
+    min-height: min(100%, 590px);
+  }
+  .presets {
+    margin-top: -3px;
+  }
+  .submit {
+    min-height: 45px;
+  }
+  .pass-status {
+    margin-bottom: 10px;
+  }
+  .ticket {
+    padding-block: 15px;
+  }
+  .output > p {
+    margin-top: 11px;
+  }
+}
+.presets {
+  display: flex;
+  gap: 8px;
+  margin-top: -10px;
+}
+.presets button {
+  font: 13px monospace;
+  padding: 6px 12px;
+  border: 1px solid #363840;
+  border-radius: 4px;
+  transition: background 0.2s;
+}
+.presets button:hover,
+.presets [aria-pressed="true"] {
+  color: #ff8456;
+  background: #ff4d0019;
+  border-color: #ff4d0066;
+}
+@media (max-width: 760px) {
+  .output {
+    position: relative;
+    min-height: 0;
+  }
+  .presets button {
+    padding-inline: 9px;
+  }
+}
+@media (min-width: 761px) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .ticket {
+    transform: perspective(950px) rotateX(var(--rx, 0deg))
+      rotateY(var(--ry, 0deg));
+    transition: transform 0.22s ease-out;
+    position: relative;
+  }
+  .ticket:before {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    inset: 0;
+    background: radial-gradient(
+      ellipse 45% 12% at var(--shine, 35%) 0%,
+      #fff3,
+      transparent
+    );
+  }
+}
