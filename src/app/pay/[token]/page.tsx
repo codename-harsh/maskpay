@@ -1,34 +1,19 @@
 import { Brand } from "@/components/Brand";
-import { access, RequestError } from "@/lib/passes";
-import Handoff from "./Handoff";
-import "./pay.css";
+import "../pay.css";
+
 export const metadata = {
-  title: "Payment pass",
+  title: "Payment request",
   robots: { index: false, follow: false },
 };
-export default async function Pay({
-  params,
-}: {
-  params: Promise<{ token: string }>;
-}) {
-  const { token } = await params;
-  const pass = await access(token, "preview").catch((err) => ({
-    error:
-      err instanceof RequestError
-        ? err.message
-        : "Pass service unavailable. Please reload to try again.",
-  }));
+// Links made before the key moved behind "#". They lasted a day at most.
+export default function OldPass() {
   return (
     <main className="payment">
       <Brand />
-      {"alias" in pass ? (
-        <Handoff key={token} token={token} pass={pass} />
-      ) : (
-        <section>
-          <h1>Pass unavailable</h1>
-          <p>{"error" in pass ? pass.error : "Ask for a new pass."}</p>
-        </section>
-      )}
+      <section>
+        <h1>This link is out of date</h1>
+        <p>Ask the sender for a new QR.</p>
+      </section>
     </main>
   );
 }

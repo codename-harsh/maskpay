@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import type { ManagedPass } from "@/lib/upi-parser";
+import type { ManagedPass } from "@/lib/pass-client";
+import { proof } from "@/lib/seal";
 
 export function timer(seconds: number) {
   const parts = [
@@ -18,6 +19,7 @@ type Snapshot = {
   limit: number;
   expires: number;
   serverTime: number;
+  locked?: boolean;
 };
 
 // Callers key each preview by token. A replacement gets a fresh clock and count.
@@ -26,15 +28,16 @@ export function usePassStatus(pass: ManagedPass | null, interval = 6000) {
     uses: pass?.uses ?? 0,
     limit: pass?.limit ?? 0,
     seconds: pass
-      ? Math.max(0, Math.ceil((pass.expires - Date.now()) / 1000))
+      ? Math.max(0, Math.ceil((pass.until - Date.now()) / 1000))
       : 0,
     sync: "checking" as "checking" | "live" | "retrying" | "closed",
     closed: "",
+    locked: false,
   }));
   useEffect(() => {
     if (!pass) return;
-    const { token, ownerKey } = pass;
-    let deadline = pass.expires;
+    const { id, key, ownerKey } = pass;
+    let deadline = pass.until;
     let disposed = false;
     let stopped = false;
     let pending = false;
@@ -61,10 +64,14 @@ export function usePassStatus(pass: ManagedPass | null, interval = 6000) {
       controller = new AbortController();
       const timeout = setTimeout(() => controller?.abort(), 10000);
       try {
-        const response = await fetch("/api/events", {
+        const response = await fetch("/api/pass/events", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ token, ownerKey }),
+          body: JSON.stringify({
+            id,
+            proof: await proof({ id, key }),
+            ownerKey,
+          }),
           signal: controller.signal,
           cache: "no-store",
         });
@@ -103,6 +110,7 @@ export function usePassStatus(pass: ManagedPass | null, interval = 6000) {
           seconds: remaining(),
           sync: "live",
           closed: "",
+          locked: !!data.locked,
         });
         if (data.limit && data.uses >= data.limit) stop();
       } catch {
@@ -139,10 +147,12 @@ export function usePassStatus(pass: ManagedPass | null, interval = 6000) {
     (!state.closed || state.closed.includes("expired"));
   const reason =
     state.closed ||
-    (exhausted
-      ? "This pass has reached its use limit."
-      : expired
-        ? "This pass has expired."
-        : "");
+    (state.locked
+      ? "Locked after five wrong codes."
+      : exhausted
+        ? "This pass has reached its use limit."
+        : expired
+          ? "This pass has expired."
+          : "");
   return { ...state, exhausted, expired, reason };
 }

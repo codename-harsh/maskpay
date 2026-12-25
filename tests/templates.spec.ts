@@ -22,17 +22,20 @@ test("save, repeat with a fresh pass, edit and delete a local template", async (
   await expect(quick).toContainText("Canteen");
   await page.reload();
   const generated = () =>
-    page.waitForResponse("**/api/qr/generate").then((r) => r.json());
+    page
+      .waitForResponse("**/api/pass/create")
+      .then((r) => r.request().postDataJSON());
   const first = generated();
   await quick.click();
   const one = await first;
   await expect(page.getByRole("timer")).toHaveText(/0[45]:\d\d/);
   await expect(page.getByTestId("uses")).toHaveText("0 / 2");
-  await expect(page.locator(".ticket .id")).not.toContainText("sample");
+  await expect(page.locator(".id")).not.toContainText("sample");
   const second = generated();
   await quick.click();
   const two = await second;
-  expect(two.token).not.toBe(one.token);
+  expect(two.id).not.toBe(one.id);
+  expect(two.vpa).not.toBe(one.vpa);
   const stored = await page.evaluate(() =>
     JSON.parse(localStorage.getItem("maskpay_templates_v1")!),
   );
@@ -47,6 +50,7 @@ test("save, repeat with a fresh pass, edit and delete a local template", async (
         note: "Lunch",
         minutes: 5,
         limit: 2,
+        pin: false,
       },
     },
   ]);
@@ -71,22 +75,23 @@ test("uses and countdown update in place and a spent link stops being shareable"
   request,
 }) => {
   await fill(page);
-  const result = page.waitForResponse("**/api/qr/generate");
-  await page.getByRole("button", { name: "Create masked QR" }).click();
-  const { token } = await (await result).json();
-  const url = "/api/resolve/" + token;
+  const result = page.waitForRequest("**/api/pass/create");
+  await page.getByRole("button", { name: "Create hidden QR" }).click();
+  const { id, proof } = (await result).postDataJSON();
+  const send = (action: string, receipt = "") =>
+    request.post("/api/pass/" + action, { data: { id, proof, receipt } });
   const usage = page.getByTestId("uses");
   await expect(page.locator(".pass-status")).toHaveText("Live");
   const time = await page.getByRole("timer").textContent();
-  expect((await request.get(url)).ok()).toBe(true);
+  expect((await send("preview")).ok()).toBe(true);
   await expect(page.getByRole("timer")).not.toHaveText(time!);
   await expect(usage).toHaveText("0 / 2");
-  expect((await request.post(url)).ok()).toBe(true);
+  expect((await send("use", "a".repeat(22))).ok()).toBe(true);
   await expect(usage).toHaveText("1 / 2", { timeout: 15000 });
   await page.getByRole("button", { name: /Recent passes/ }).click();
   await expect(page.locator(".recent-stats")).toContainText("1 / 2 uses");
   await page.keyboard.press("Escape");
-  expect((await request.post(url)).ok()).toBe(true);
+  expect((await send("use", "b".repeat(22))).ok()).toBe(true);
   await expect(usage).toHaveText("2 / 2", { timeout: 15000 });
   await expect(page.locator(".pass-status")).toHaveText("Limit reached");
   await expect(page.getByRole("button", { name: "Copy link" })).toHaveCount(0);
@@ -94,13 +99,13 @@ test("uses and countdown update in place and a spent link stops being shareable"
 test("server time corrects the countdown and expired passes disappear from the scanner", async ({
   page,
 }) => {
-  await page.route("**/api/events", (route) =>
+  await page.route("**/api/pass/events", (route) =>
     route.fulfill({
       json: { uses: 0, limit: 2, serverTime: 1000, expires: 3500 },
     }),
   );
   await fill(page);
-  await page.getByRole("button", { name: "Create masked QR" }).click();
+  await page.getByRole("button", { name: "Create hidden QR" }).click();
   await expect(page.locator(".pass-status")).toHaveText("Live");
   await expect(page.locator(".pass-status")).toHaveText("Expired", {
     timeout: 6500,
@@ -126,7 +131,7 @@ test("mobile direct templates stay local and do not start tracking", async ({
   await expect(quick).toContainText("Direct");
   await quick.click();
   await expect(
-    page.getByRole("button", { name: "Copy UPI URI" }),
+    page.getByRole("button", { name: "Copy UPI link" }),
   ).toBeVisible();
   await expect(page.getByRole("timer")).toHaveCount(0);
   expect(await page.evaluate(() => document.body.scrollWidth)).toBe(360);

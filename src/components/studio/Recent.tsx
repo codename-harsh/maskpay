@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ArrowRight, Clock3 } from "lucide-react";
-import { rupees, type ManagedPass } from "@/lib/upi-parser";
+import { rupees } from "@/lib/upi-parser";
+import type { ManagedPass } from "@/lib/pass-client";
 import { timer, usePassStatus } from "./usePassStatus";
 
 type Select = (pass: ManagedPass) => void;
@@ -18,13 +19,15 @@ function PassRow({ pass, select }: { pass: ManagedPass; select: Select }) {
         </span>
         <span className="recent-stats">
           <Clock3 size={13} />
-          {status.exhausted
-            ? "Limit reached"
-            : status.expired
-              ? "Expired"
-              : status.closed
-                ? "Closed"
-                : timer(status.seconds)}
+          {status.locked
+            ? "Locked"
+            : status.exhausted
+              ? "Limit reached"
+              : status.expired
+                ? "Expired"
+                : status.closed
+                  ? "Closed"
+                  : timer(status.seconds)}
           {" · "}
           {status.uses}
           {status.limit ? " / " + status.limit : ""} uses
@@ -59,7 +62,7 @@ export default function Recent({
       </p>
       {!passes.length && <p>You have no recent passes.</p>}
       {passes.slice(current * 3, current * 3 + 3).map((pass) => (
-        <PassRow key={pass.token} pass={pass} select={select} />
+        <PassRow key={pass.key} pass={pass} select={select} />
       ))}
       {last > 0 && (
         <div className="pagination">

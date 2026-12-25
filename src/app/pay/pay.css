@@ -1,0 +1,119 @@
+.payment {
+  min-height: 100svh;
+  width: min(100%, 520px);
+  margin-inline: auto;
+  padding: 26px 22px 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 34px;
+}
+.payment section {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+.payment h1 {
+  font-size: clamp(50px, 14vw, 76px);
+  overflow-wrap: anywhere;
+}
+.payment section > p {
+  margin-top: 8px;
+}
+.payment section > strong {
+  margin-top: 26px;
+  font-size: clamp(58px, 17vw, 88px);
+  font-weight: 800;
+  font-stretch: 75%;
+  line-height: 1;
+}
+.payment .note {
+  font-size: 21px;
+}
+.payment .handle {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-block: 14px 30px;
+  color: #cfc7ba;
+}
+/* The covered ID: eight pink tiles. */
+.handle span {
+  width: 112px;
+  height: 15px;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--pink) 0 12px,
+    transparent 12px 14px
+  );
+}
+.payment form,
+.payment label {
+  display: grid;
+  gap: 12px;
+}
+.payment input {
+  width: 100%;
+  height: 72px;
+  padding: 6px 0 0 0.35em;
+  text-align: center;
+  font-size: 42px;
+  font-weight: 700;
+  letter-spacing: 0.35em;
+  background: var(--raised);
+  border: 1px solid #6b645a;
+  border-radius: 4px;
+}
+.payment .btn.big {
+  width: 100%;
+}
+.payment section > svg {
+  margin: 28px auto 0;
+  border-radius: 4px;
+}
+.payment p.small {
+  margin-top: 14px;
+  color: var(--grey);
+  font-size: 16px;
+}
+.payment .problem {
+  color: #ff7ea6;
+  font-weight: 600;
+}
+.payment [role="alert"] > :is(p, .btn) {
+  margin-top: 18px;
+}
+.language {
+  align-self: flex-start;
+  margin-top: auto;
+  padding-block: 18px 8px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.waiting {
+  display: grid;
+  gap: 18px;
+}
+.waiting i {
+  height: 62px;
+  width: 78%;
+  border-radius: 4px;
+  background: #23201c;
+  animation: wait 1.1s infinite alternate;
+}
+.waiting i:nth-child(2) {
+  width: 46%;
+}
+.waiting i:nth-child(3) {
+  width: 100%;
+  margin-top: 40px;
+}
+@keyframes wait {
+  to {
+    opacity: 0.45;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .waiting i {
+    animation: none;
+  }
+}

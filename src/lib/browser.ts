@@ -1,6 +1,14 @@
-import { parseUpi, rupees } from "./upi-parser";
+import { exposure, parseUpi, rupees } from "./upi-parser";
 import mark from "./mark.json";
 
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    public status: number,
+  ) {
+    super(message);
+  }
+}
 export async function request<T>(url: string, body?: unknown): Promise<T> {
   const response = await fetch(
     url,
@@ -10,10 +18,12 @@ export async function request<T>(url: string, body?: unknown): Promise<T> {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(body),
+          signal: AbortSignal.timeout(15000),
         },
   );
-  const data = await response.json();
-  if (!response.ok) throw Error(data.error || "Please try again.");
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok)
+    throw new ApiError(data.error || "Please try again.", response.status);
   return data;
 }
 export async function readImage(file: File) {
@@ -51,7 +61,7 @@ export async function readImage(file: File) {
       throw Error(
         "Use a UPI payment QR with one recipient, or enter the ID manually.",
       );
-    return payment;
+    return { payment, exposed: exposure(result.data) };
   } finally {
     image.close();
   }
@@ -62,7 +72,7 @@ export async function poster(
   alias: string,
   amount: string,
   expires?: number,
-  id?: string,
+  note?: string,
 ) {
   const QRCode = await import("qrcode");
   const canvas = document.createElement("canvas");
@@ -70,56 +80,65 @@ export async function poster(
   canvas.height = 1320;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw Error("Image download unavailable.");
-  const gradient = ctx.createLinearGradient(0, 0, 1000, 1320);
-  gradient.addColorStop(0, "#202630");
-  gradient.addColorStop(0.5, "#111114");
-  gradient.addColorStop(1, "#09090B");
-  ctx.fillStyle = gradient;
+  await document.fonts.load('800 60px "Anek Latin Variable"').catch(() => {});
+  const font = (size: number, weight = 600) =>
+    `${weight} ${size}px "Anek Latin Variable", "Anek Devanagari Variable", Arial`;
+  // Ivory paper prints cleanly and keeps the code easy to scan.
+  ctx.fillStyle = "#efe6d5";
   ctx.fillRect(0, 0, 1000, 1320);
-  ctx.fillStyle = "#FF4D00";
+  ctx.fillStyle = "#14120f";
+  ctx.fillRect(0, 1100, 1000, 220);
   ctx.textAlign = "center";
-  ctx.font = "bold 44px Arial";
-  const nameWidth = ctx.measureText("MaskPay").width;
-  ctx.save();
-  ctx.translate(500 - (nameWidth + 72) / 2, 56);
-  ctx.scale(1.25, 1.25);
-  ctx.fill(new Path2D(mark.path), "evenodd");
-  ctx.restore();
-  ctx.fillStyle = "#f4f4f5";
-  ctx.fillText("MaskPay", 536, 90);
-  ctx.font = "bold 56px Arial";
-  ctx.fillText(alias, 500, 177, 880);
-  ctx.font = "32px monospace";
-  ctx.fillText(expires && id ? id : "Direct UPI", 500, 232, 870);
+  ctx.font = font(78, 800);
+  ctx.fillText(alias, 500, 128, 880);
+  ctx.font = font(34);
+  ctx.fillText(
+    note || (expires ? "UPI payment request" : "Direct UPI"),
+    500,
+    184,
+    880,
+  );
   const code = await QRCode.toCanvas(value, {
-    width: 760,
+    width: 800,
     margin: 4,
     errorCorrectionLevel: "M",
+    color: { dark: "#14120f", light: "#ffffff" },
   });
-  ctx.drawImage(code, 120, 266);
-  ctx.font = "bold 52px Arial";
-  ctx.fillText(rupees(amount), 500, 1115);
-  ctx.font = "34px Arial";
+  ctx.drawImage(code, 100, 226);
+  ctx.font = font(44, 700);
   ctx.fillText(
     expires ? "Scan with your phone camera" : "Scan with your UPI app",
     500,
-    1191,
+    1078,
   );
-  ctx.font = "28px Arial";
+  ctx.fillStyle = "#efe6d5";
+  ctx.textAlign = "left";
+  ctx.font = font(70, 800);
+  ctx.fillText(rupees(amount), 60, 1204, 480);
+  ctx.font = font(28);
   ctx.fillText(
     expires
-      ? "Expires " +
+      ? "Works until " +
           new Date(expires).toLocaleString("en-IN", {
             timeZone: "Asia/Kolkata",
+            dateStyle: "medium",
+            timeStyle: "short",
           }) +
           " IST"
-      : "Direct UPI QR  ·  No expiry",
-    500,
-    1250,
+      : "No expiry",
+    60,
+    1262,
+    560,
   );
-  ctx.fillStyle = "#9da6ae";
-  ctx.font = "22px Arial";
-  ctx.fillText("MaskPay  /  @codenameharsh07", 500, 1295);
+  ctx.fillStyle = "#ff2f73";
+  ctx.save();
+  ctx.translate(690, 1176);
+  ctx.scale(1.25, 1.25);
+  ctx.fill(new Path2D(mark.path), "evenodd");
+  ctx.restore();
+  ctx.fillStyle = "#efe6d5";
+  ctx.font = font(46, 750);
+  ctx.fillText("MaskPay", 762, 1211);
   const link = document.createElement("a");
   link.download = "MaskPay-" + Date.now() + ".png";
   link.href = canvas.toDataURL();

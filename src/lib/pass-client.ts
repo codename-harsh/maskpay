@@ -130,5 +130,8 @@ export async function usePass(pass: OpenPass, receipt: string, pin: string) {
   // The server cannot vet encrypted fields, so the payer's browser does.
   if (validate({ vpa, alias, amount, note, minutes, limit }))
     throw Error("This pass has invalid details. Do not pay.");
-  return upiUri({ vpa, alias, amount, note }, "MP" + receipt.replace(/\W|_/g, ""));
+  return upiUri(
+    { vpa, alias, amount, note },
+    "MP" + receipt.replace(/\W|_/g, ""),
+  );
 }

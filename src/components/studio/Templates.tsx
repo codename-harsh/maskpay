@@ -26,7 +26,8 @@ export function readTemplates() {
     const { vpa, alias, note, amount, minutes, limit } = row.settings;
     if (![vpa, alias, note, amount].every((item) => typeof item === "string"))
       continue;
-    const settings = { vpa, alias, note, amount, minutes, limit };
+    const settings: Settings = { vpa, alias, note, amount, minutes, limit };
+    if (row.settings.pin === true) settings.pin = true;
     if (validate(settings)) continue;
     const name =
       typeof row.name === "string" && row.name.trim()
@@ -106,7 +107,7 @@ export function Templates({
             />
           </label>
           <span>
-            {draft.alias} · {masked(draft.vpa)} · {rupees(draft.amount)} ·{" "}
+            {draft.alias} · {masked(draft.vpa, true)} · {rupees(draft.amount)} ·{" "}
             {direct ? "Direct UPI" : draft.minutes + " min"}
           </span>
           <button className="btn" disabled={!name.trim()}>
@@ -130,13 +131,14 @@ export function Templates({
             <strong>{rupees(t.settings.amount)}</strong>
           </div>
           <p>
-            {t.settings.alias} · {masked(t.settings.vpa)} ·{" "}
+            {t.settings.alias} · {masked(t.settings.vpa, true)} ·{" "}
             {t.direct
               ? "Direct UPI · ID visible"
               : t.settings.minutes +
                 " min · " +
                 (t.settings.limit || "Unlimited") +
-                " uses"}
+                " uses" +
+                (t.settings.pin ? " · Code" : "")}
           </p>
           {deleting === i ? (
             <div className="saved-actions">

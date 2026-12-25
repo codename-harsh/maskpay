@@ -9,7 +9,7 @@ import {
   FileUp,
   History,
   Link2,
-  ShieldCheck,
+  LockKeyhole,
   SplitSquareHorizontal,
   Trash2,
   Users,
@@ -19,14 +19,21 @@ import {
   parseUpi,
   validVpa,
   masked,
+  phoneId,
+  exposure,
   upiUri,
   rupees,
   validate,
-  type ManagedPass,
   type Payment,
   type Settings,
 } from "@/lib/upi-parser";
-import { request, readImage } from "@/lib/browser";
+import { ApiError, readImage } from "@/lib/browser";
+import {
+  createPass,
+  replacePass,
+  revokePass,
+  type ManagedPass,
+} from "@/lib/pass-client";
 import Output, { type Result } from "./Output";
 import Split from "./Split";
 
@@ -40,9 +47,10 @@ import Recent from "./Recent";
 
 type Profile = { alias: string; vpa: string };
 type Panel =
-  "Templates" | "Author" | "Profiles" | "Recent passes" | "Split bill";
+  "Templates" | "Profiles" | "Recent passes" | "Split bill" | "Privacy";
 const profilesKey = "maskpay_personas_v2",
-  historyKey = "maskpay_passes_v3";
+  historyKey = "maskpay_passes_v4";
+type Exposed = ReturnType<typeof exposure>;
 const initial: Settings = {
   vpa: "",
   alias: "",
@@ -50,6 +58,7 @@ const initial: Settings = {
   note: "",
   minutes: 15,
   limit: 0,
+  pin: false,
 };
 function readList<T>(key: string): T[] {
   const list = JSON.parse(localStorage.getItem(key) || "[]");
@@ -59,8 +68,10 @@ function recent() {
   return readList<ManagedPass>(historyKey).filter(
     (p) =>
       p &&
-      p.expires > Date.now() &&
-      /^[\w-]{32}\.[\w-]{32}$/.test(p.token) &&
+      p.until > Date.now() &&
+      typeof p.id === "string" &&
+      typeof p.key === "string" &&
+      typeof p.sealed === "string" &&
       typeof p.alias === "string" &&
       typeof p.ownerKey === "string",
   );
@@ -82,6 +93,7 @@ export default function Studio() {
   const [history, setHistory] = useState<ManagedPass[]>([]);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [exposed, setExposed] = useState<Exposed | null>(null);
   const [warning, setWarning] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -103,6 +115,8 @@ export default function Studio() {
       } catch {
         setWarning("Couldn’t read saved templates on this device.");
       }
+      // Old passes used a retired link format and lasted a day at most.
+      localStorage.removeItem("maskpay_passes_v3");
       const passes = recent();
       setHistory(passes);
       if (localStorage.getItem(historyKey) !== JSON.stringify(passes))
@@ -123,9 +137,9 @@ export default function Studio() {
   }, []);
   useEffect(() => {
     if (!history.length) return;
-    const soonest = Math.min(...history.map((p) => p.expires));
+    const soonest = Math.min(...history.map((p) => p.until));
     const timeout = setTimeout(
-      () => setHistory((list) => list.filter((p) => p.expires > Date.now())),
+      () => setHistory((list) => list.filter((p) => p.until > Date.now())),
       Math.max(0, soonest - Date.now() + 100),
     );
     return () => clearTimeout(timeout);
@@ -171,7 +185,7 @@ export default function Studio() {
   }
   function saveHistory(pass: ManagedPass | null, previous?: string) {
     try {
-      const items = recent().filter((p) => p.token !== previous);
+      const items = recent().filter((p) => p.key !== previous);
       if (pass) items.unshift(pass);
       localStorage.setItem(historyKey, JSON.stringify(items));
       setHistory(items);
@@ -188,13 +202,12 @@ export default function Studio() {
     setMessage("");
     setDraft((prev) => ({ ...prev, ...fields }));
   }
-  function imported(payment: Payment) {
+  function imported(payment: Payment, found: Exposed) {
+    setExposed(found);
     setTemplateTitle("");
     setEditing(null);
     update(payment);
-    setMessage(
-      "Check the UPI ID, public name, amount and note. Other fields from the original QR are omitted.",
-    );
+    setMessage("QR read on this device. Check the name and amount below.");
   }
   async function upload(file?: File) {
     if (!file || busy) return;
@@ -206,7 +219,8 @@ export default function Studio() {
     setError("");
     setMessage("");
     try {
-      imported(await readImage(file));
+      const { payment, exposed: found } = await readImage(file);
+      imported(payment, found);
     } catch (err) {
       setDraft(initial);
       setError(err instanceof Error ? err.message : "Try another image.");
@@ -246,7 +260,7 @@ export default function Studio() {
           ),
         });
       } else {
-        const pass = await request<ManagedPass>("/api/qr/generate", settings);
+        const pass = await createPass(settings);
         saveHistory(pass);
         show({ pass });
       }
@@ -262,23 +276,55 @@ export default function Studio() {
     setError("");
     setMessage("");
     try {
-      const next = await request<ManagedPass>("/api/qr/" + action, {
-        token: current.token,
-        ownerKey: current.ownerKey,
-      });
       if (action === "revoke") {
-        saveHistory(null, current.token);
+        await revokePass(current);
+        saveHistory(null, current.key);
         setRevoked(true);
-        setMessage("Pass revoked. The old link is disabled.");
+        setMessage("Switched off. The old link no longer works.");
       } else {
-        saveHistory(next, current.token);
+        const next = await replacePass(current);
+        saveHistory(next, current.key);
         show({ pass: next });
-        setMessage("Pass replaced. Share the new QR.");
+        setMessage("Replaced. Share the new QR.");
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Try again.");
     } finally {
       setBusy(false);
+    }
+  }
+  /** Switch off every pass first. Erasing the keys first would strand them. */
+  async function erase() {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const results = await Promise.allSettled(recent().map(revokePass));
+      const failed = results.filter(
+        (r) =>
+          r.status === "rejected" &&
+          !(r.reason instanceof ApiError && r.reason.status === 410),
+      ).length;
+      if (failed)
+        throw Error(
+          failed +
+            " active passes could not be switched off. Nothing was erased.",
+        );
+      for (const key of [historyKey, profilesKey, templatesKey])
+        localStorage.removeItem(key);
+      setHistory([]);
+      setProfiles([]);
+      setTemplates([]);
+      setTemplateTitle("");
+      setEditing(null);
+      setExposed(null);
+      update(initial);
+      setMessage("Passes switched off and saved data erased.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Try again.");
+    } finally {
+      setBusy(false);
+      dialog.current?.close();
     }
   }
   return (
@@ -293,9 +339,7 @@ export default function Studio() {
       }}
     >
       <div className="studio-heading">
-        <h1>
-          QR <em>studio</em>
-        </h1>
+        <h1>Make a QR</h1>
         <div>
           <button disabled={busy} onClick={() => open("Templates")}>
             <LayoutTemplate /> Templates
@@ -306,6 +350,9 @@ export default function Studio() {
           <button disabled={busy} onClick={() => open("Recent passes")}>
             <History /> Recent passes{" "}
             {history.length > 0 && "(" + history.length + ")"}
+          </button>
+          <button disabled={busy} onClick={() => open("Privacy")}>
+            <Trash2 /> Erase my data
           </button>
         </div>
       </div>
@@ -325,11 +372,11 @@ export default function Studio() {
                 " for " +
                 item.settings.alias +
                 " · " +
-                masked(item.settings.vpa)
+                masked(item.settings.vpa, true)
               }
               onClick={() => applyTemplate(item, true)}
             >
-              {item.direct ? <Link2 /> : <ShieldCheck />}
+              {item.direct ? <Link2 /> : <LockKeyhole />}
               <b>{item.name}</b>
               <span>
                 {rupees(item.settings.amount)}
@@ -357,7 +404,7 @@ export default function Studio() {
                   update({});
                 }}
               >
-                <ShieldCheck /> Masked pass
+                <LockKeyhole /> Hidden ID
               </button>
               <button
                 type="button"
@@ -401,9 +448,27 @@ export default function Studio() {
               </span>
               <span>
                 <b>Upload a UPI QR</b> or drop it here
-                <small>PNG, JPG or WebP · Processed on this device</small>
+                <small>
+                  PNG, JPG or WebP. The image never leaves this device.
+                </small>
               </span>
             </button>
+            {exposed && exposed.found.length > 0 && (
+              <div className="exposed">
+                <b>
+                  Your old QR shows this to anyone
+                  {exposed.phone && ", including your phone number"}
+                </b>
+                <dl>
+                  {exposed.found.map(({ label, value }) => (
+                    <div key={label}>
+                      <dt>{label}</dt>
+                      <dd>{value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            )}
             <div className="pair">
               <label>
                 UPI ID
@@ -418,8 +483,11 @@ export default function Studio() {
                     const parsed = /^upi:/i.test(value)
                       ? parseUpi(value)
                       : null;
-                    if (parsed) imported(parsed);
-                    else update({ vpa: value.trim() });
+                    if (parsed) imported(parsed, exposure(value));
+                    else {
+                      setExposed(null);
+                      update({ vpa: value.trim() });
+                    }
                   }}
                 />
               </label>
@@ -433,6 +501,12 @@ export default function Studio() {
                 />
               </label>
             </div>
+            {!exposed && phoneId(draft.vpa) && (
+              <p className="guidance">
+                This UPI ID is your phone number. Direct UPI would show it to
+                everyone who scans.
+              </p>
+            )}
             <div className="quick">
               <button
                 type="button"
@@ -547,10 +621,25 @@ export default function Studio() {
                 </label>
               </div>
             )}
+            {!direct && (
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={!!draft.pin}
+                  onChange={(e) => update({ pin: e.target.checked })}
+                />
+                <span>
+                  Ask for a 4-digit code
+                  <small>
+                    Useful if the QR may be forwarded. Five wrong tries lock it.
+                  </small>
+                </span>
+              </label>
+            )}
             <p className="guidance">
               {direct
                 ? "Anyone scanning this QR can see your UPI ID. Direct codes cannot expire or be revoked."
-                : "Each request to open a UPI app uses one slot and reveals your ID. Payment completion is tracked by your bank."}
+                : "Your details are locked in this browser before they are sent. The payer gets your UPI ID only after they continue."}
             </p>
             <div className="create-actions">
               <button className="btn submit">
@@ -558,7 +647,7 @@ export default function Studio() {
                   ? "Working…"
                   : direct
                     ? "Create direct QR"
-                    : "Create masked QR"}{" "}
+                    : "Create hidden QR"}{" "}
                 <ArrowRight size={19} />
               </button>
               <button
@@ -595,7 +684,7 @@ export default function Studio() {
         <Output
           revoked={revoked}
           key={
-            (current?.token ?? (result ? "direct" : "draft")) + String(revoked)
+            (current?.key ?? (result ? "direct" : "draft")) + String(revoked)
           }
           draft={draft}
           direct={direct}
@@ -604,9 +693,6 @@ export default function Studio() {
           manage={manage}
         />
       </div>
-      <button className="about-author" onClick={() => open("Author")}>
-        About the author
-      </button>
       <dialog
         ref={dialog}
         onClose={() => setPanel(null)}
@@ -617,7 +703,9 @@ export default function Studio() {
       >
         <div className="modal">
           <div className="modal-head">
-            <h2 id="panel-title">{panel}</h2>
+            <h2 id="panel-title">
+              {panel === "Privacy" ? "Erase my data" : panel}
+            </h2>
             <button
               aria-label="Close"
               className="icon-btn"
@@ -637,30 +725,21 @@ export default function Studio() {
               save={saveTemplates}
               close={() => dialog.current?.close()}
             />
-          ) : panel === "Author" ? (
+          ) : panel === "Privacy" ? (
             <>
-              <h3>Harshvardhan Singh</h3>
-              <p>@codenameharsh07 · Full-stack developer</p>
               <p>
-                Built MaskPay to give people control over how long they share a
-                UPI QR.
+                This switches off {history.length || "any"} active{" "}
+                {history.length === 1 ? "pass" : "passes"} made here, then
+                deletes your saved passes, profiles and templates from this
+                browser. You can’t undo it.
               </p>
-              <div className="quick author">
-                <a
-                  href="https://github.com/codename-harsh/maskpay"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  GitHub ↗
-                </a>
-                <a
-                  href="https://www.linkedin.com/in/codenameharsh07/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  LinkedIn ↗
-                </a>
-              </div>
+              <button
+                className="btn"
+                disabled={busy}
+                onClick={() => void erase()}
+              >
+                {busy ? "Erasing…" : "Switch off and erase"}
+              </button>
             </>
           ) : panel === "Split bill" ? (
             <Split
@@ -698,7 +777,7 @@ export default function Studio() {
                     }}
                   >
                     <b>{profile.alias}</b>
-                    {masked(profile.vpa)}
+                    {masked(profile.vpa, true)}
                   </button>
                   <button
                     onClick={() => {

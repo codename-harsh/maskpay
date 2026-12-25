@@ -1,7 +1,5 @@
-import Burn from "../Burn";
 import { useState } from "react";
 import { timer, usePassStatus } from "./usePassStatus";
-import Flux from "../landing/Flux";
 import { QRCodeSVG } from "qrcode.react";
 import {
   Ban,
@@ -9,10 +7,8 @@ import {
   Copy,
   Download,
   RotateCw,
-  ScanLine,
   Activity,
-  ShieldCheck,
-  Link2,
+  LockKeyhole,
   Share2,
   Volume2,
 } from "lucide-react";
@@ -22,10 +18,10 @@ import {
   validVpa,
   rupees,
   validAmount,
-  type ManagedPass,
   type Settings,
 } from "@/lib/upi-parser";
-import { Mark } from "../Brand";
+import { passUrl, type ManagedPass } from "@/lib/pass-client";
+import { blocks } from "@/lib/pixels";
 
 export type Result = { pass: ManagedPass } | { direct: string };
 
@@ -37,55 +33,38 @@ type Props = {
   revoked: boolean;
   manage: (action: "rotate" | "revoke") => void;
 };
-// A decorative, deliberately incomplete matrix. No payment data before creation.
-function Placeholder() {
+const COVER = 71;
+const cover = blocks("########@UPI", COVER);
+/** The board before a code exists: blank tiles and a covered ID. */
+function Blank({ off = false }) {
   return (
-    <div className="matrix" aria-hidden>
-      <svg viewBox="0 0 25 25" fill="currentColor">
-        {Array.from({ length: 625 }, (_, i) => {
-          const x = i % 25,
-            y = Math.floor(i / 25);
-          if (
-            (x >= 7 && x <= 17 && y >= 7 && y <= 17) ||
-            ((x < 7 || x > 17) && y < 7) ||
-            (x < 7 && y > 17) ||
-            Math.sin(i * 52.432) < 0.13
-          )
-            return null;
-          return (
+    <svg className="blank" viewBox="0 0 71 85" aria-hidden data-off={off}>
+      {Array.from({ length: 196 }, (_, i) => (
+        <rect
+          key={i}
+          x={(i % 14) * 5.1 + 0.1}
+          y={Math.floor(i / 14) * 5.1 + 0.1}
+          width="4.7"
+          height="4.7"
+          rx=".5"
+          className="tile"
+          style={{ animationDelay: ((i * 37) % 196) * 2 + "ms" }}
+        />
+      ))}
+      {!off &&
+        Array.from(cover, (on, i) =>
+          on ? (
             <rect
-              key={i}
-              x={x + 0.08}
-              y={y + 0.08}
-              width=".84"
-              height=".84"
-              rx=".2"
+              key={"c" + i}
+              x={(i % COVER) + 0.04}
+              y={Math.floor(i / COVER) + 76.5}
+              width=".92"
+              height=".92"
+              className={on === 2 ? "covered" : "letter"}
             />
-          );
-        })}
-        {[
-          [0, 0],
-          [19, 0],
-          [0, 19],
-        ].map(([x, y]) => (
-          <g key={x + "-" + y}>
-            <rect
-              x={x + 0.6}
-              y={y + 0.6}
-              width="4.8"
-              height="4.8"
-              rx=".8"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.15"
-            />
-            <rect x={x + 1.8} y={y + 1.8} width="2.4" height="2.4" rx=".4" />
-          </g>
-        ))}
-      </svg>
-      <Mark />
-      <i />
-    </div>
+          ) : null,
+        )}
+    </svg>
   );
 }
 export default function Output({
@@ -99,7 +78,7 @@ export default function Output({
   const pass = result && "pass" in result ? result.pass : null;
   const { alias, amount, note } = pass ?? draft;
   const value = pass
-    ? location.origin + "/pay/" + pass.token
+    ? passUrl(pass)
     : result && "direct" in result
       ? result.direct
       : "";
@@ -111,33 +90,34 @@ export default function Output({
         : masked(draft.vpa)
       : "••••••@bank");
   const [message, setMessage] = useState("");
-  const [burning, setBurning] = useState(revoked);
   const [confirm, setConfirm] = useState<"revoke" | "rotate" | null>(null);
   const status = usePassStatus(revoked ? null : pass);
-  const inactive = revoked ? "Pass revoked" : status.reason;
+  const inactive = revoked ? "This pass is switched off." : status.reason;
   const limit = pass ? status.limit : draft.limit;
   const label = revoked
-    ? "Revoked"
-    : status.expired
-      ? "Expired"
-      : status.exhausted
-        ? "Limit reached"
-        : inactive
-          ? "Closed"
-          : !value
-            ? "Draft"
-            : direct
-              ? "Direct"
-              : status.sync === "checking"
-                ? "Syncing"
-                : status.sync === "live"
-                  ? "Live"
-                  : "Reconnecting";
+    ? "Switched off"
+    : status.locked
+      ? "Locked"
+      : status.expired
+        ? "Expired"
+        : status.exhausted
+          ? "Limit reached"
+          : inactive
+            ? "Closed"
+            : !value
+              ? "Draft"
+              : direct
+                ? "Direct"
+                : status.sync === "checking"
+                  ? "Syncing"
+                  : status.sync === "live"
+                    ? "Live"
+                    : "Reconnecting";
   async function action(name: string) {
     setMessage("");
     try {
       if (name === "download")
-        await poster(value, alias, amount, pass?.expires, id);
+        await poster(value, alias, amount, pass?.expires, note);
       if (name === "copy") {
         await navigator.clipboard.writeText(value);
         setMessage("Copied to clipboard.");
@@ -172,86 +152,41 @@ export default function Output({
       aria-label="Pass preview"
     >
       <div className="preview-head">
-        <span>
-          <ScanLine size={18} />
-          Pass preview
-        </span>
+        <h2>{value ? "Your QR" : "Preview"}</h2>
         <span className="pass-status" role="status">
-          <i />
           {label}
         </span>
       </div>
-      <div className="vault-bay" data-empty={!value}>
-        <div className="safe-door" />
-        {!value && <Flux hero />}
-        <div
-          className="ticket"
-          onPointerMove={(e) => {
-            if (
-              value ||
-              e.pointerType !== "mouse" ||
-              innerWidth <= 860 ||
-              document.documentElement.hasAttribute("data-paused")
-            )
-              return;
-            const box = e.currentTarget.getBoundingClientRect();
-            const x = (e.clientX - box.left) / box.width,
-              y = (e.clientY - box.top) / box.height;
-            const style = e.currentTarget.style;
-            style.setProperty("--shine", 100 * x + "%");
-            style.setProperty("--rx", (0.5 - y) * 5 + "deg");
-            style.setProperty("--ry", (x - 0.5) * 6 + "deg");
-          }}
-          onPointerLeave={(e) => {
-            e.currentTarget.style.removeProperty("--rx");
-            e.currentTarget.style.removeProperty("--ry");
-          }}
-        >
-          <div className="ticket-head">
-            <span>
-              <Mark />
-              MaskPay
-            </span>
-            {direct ? <Link2 size={19} /> : <ShieldCheck size={20} />}
-          </div>
-          <div className="pass-screen">
-            <Burn active={burning} onDone={() => setBurning(false)} />
-            {value && !inactive ? (
-              <>
-                <QRCodeSVG
-                  className="real-qr"
-                  value={value}
-                  marginSize={4}
-                  level="M"
-                  fgColor="#11100f"
-                  size={240}
-                  title="Payment QR"
-                />
-              </>
-            ) : (
-              <div className="draft-qr">
-                {inactive ? (
-                  burning ? null : (
-                    <>
-                      <Ban />
-                      {inactive}
-                    </>
-                  )
-                ) : (
-                  <Placeholder />
-                )}
-              </div>
-            )}
-          </div>
-          <div className="ticket-name">
-            {alias || (direct ? "Direct UPI" : "Masked pass")}
-          </div>
-          <div className="id">{id}</div>
-        </div>
+      <div className="ticket" data-on={!!value && !inactive}>
+        {value && !inactive ? (
+          <QRCodeSVG
+            className="real-qr"
+            value={value}
+            marginSize={4}
+            level="M"
+            fgColor="#14120f"
+            bgColor="#efe6d5"
+            size={320}
+            title="Payment QR"
+          />
+        ) : (
+          <Blank off={!!inactive} />
+        )}
+        {inactive && (
+          <p className="off-note">
+            <Ban aria-hidden /> {inactive}
+          </p>
+        )}
       </div>
-      <strong className="ticket-amount">
-        {rupees(validAmount(amount) ? amount : "")}
-      </strong>
+      <div className="ticket-lines">
+        <div>
+          <b>{alias || "Your display name"}</b>
+          <span className="id">{id}</span>
+        </div>
+        <strong className="ticket-amount">
+          {rupees(validAmount(amount) ? amount : "")}
+        </strong>
+      </div>
       {note && <div className="ticket-note">{note}</div>}
       {!direct && !revoked && (
         <div className="usage">
@@ -297,18 +232,20 @@ export default function Output({
           </div>
         </div>
       )}
+      {pass?.pin && !inactive && (
+        <p className="pin-note">
+          <LockKeyhole aria-hidden />
+          <span>
+            Code <b data-testid="pin">{pass.pin}</b>
+          </span>
+          Send it separately from the QR.
+        </p>
+      )}
       {value && !inactive && (
         <p className="tracking">
           {direct
             ? "Your UPI ID is visible in this QR."
-            : "Uses count UPI link requests. Check your bank app for payments."}
-        </p>
-      )}
-      {!value && (
-        <p>
-          {direct
-            ? "Direct UPI includes your full ID."
-            : "Your scannable QR will appear here."}
+            : "A use means someone continued to pay. Check your bank app for the money."}
         </p>
       )}
       {status.sync === "retrying" && (
@@ -321,7 +258,7 @@ export default function Output({
               <Download size={17} /> Save PNG
             </button>
             <button className="btn light" onClick={() => action("copy")}>
-              <Copy size={17} /> Copy {pass ? "link" : "UPI URI"}
+              <Copy size={17} /> Copy {pass ? "link" : "UPI link"}
             </button>
           </div>
           <div className="tools">
@@ -349,7 +286,7 @@ export default function Output({
                   onClick={() => setConfirm("revoke")}
                 >
                   <Ban />
-                  Revoke
+                  Switch off
                 </button>
               </>
             )}
@@ -359,7 +296,7 @@ export default function Output({
               <p>
                 {confirm === "rotate"
                   ? "Replace this QR and restart the timer?"
-                  : "Revoke this QR?"}{" "}
+                  : "Switch this QR off?"}{" "}
                 The old link will stop working.
               </p>
               <button disabled={busy} onClick={() => setConfirm(null)}>
@@ -373,7 +310,9 @@ export default function Output({
                   setConfirm(null);
                 }}
               >
-                Confirm {confirm}
+                {confirm === "rotate"
+                  ? "Yes, replace it"
+                  : "Yes, switch it off"}
               </button>
             </div>
           )}

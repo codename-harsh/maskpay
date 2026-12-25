@@ -42,7 +42,11 @@ test("upload, download, rotate and revoke across browser sessions", async ({
   browser,
 }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: "Mask my QR" }).click();
+  await page
+    .locator(".stop")
+    .first()
+    .getByRole("link", { name: "Make my QR" })
+    .click();
   const sample = await QRCode.toBuffer(
     "upi://pay?pa=demo%40bank&pn=River%20Cafe&am=12.50&cu=INR",
     { width: 560 },
@@ -53,7 +57,7 @@ test("upload, download, rotate and revoke across browser sessions", async ({
   await expect(page.getByLabel("UPI ID")).toHaveValue("demo@bank");
   await expect(page.getByLabel("Display name")).toHaveValue("River Cafe");
   await page.getByLabel("Use limit").selectOption("1");
-  await page.getByRole("button", { name: "Create masked QR" }).click();
+  await page.getByRole("button", { name: "Create hidden QR" }).click();
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Save PNG" }).click();
   const path = await (await download).path();
@@ -62,23 +66,32 @@ test("upload, download, rotate and revoke across browser sessions", async ({
     .raw()
     .toBuffer({ resolveWithObject: true });
   const link = jsQR(new Uint8ClampedArray(data), info.width, info.height)?.data;
-  expect(link).toMatch(/^https?:\/\/[^/]+\/pay\/[\w-]{32}\.[\w-]{32}$/);
+  expect(link).toMatch(/^https?:\/\/[^/]+\/pay#[\w-]{22}\.[\w-]{22}$/);
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.getByRole("button", { name: "Copy link" }).click();
   await expect
     .poll(() => page.evaluate(() => navigator.clipboard.readText()))
     .toBe(link);
   const payer = await browser.newPage();
-  await payer.goto(link + "?pa=other@bank&am=1");
-  await expect(payer.getByText("River Cafe")).toBeVisible();
+  const sent: string[] = [];
+  payer.on("request", (r) => sent.push(r.url() + (r.postData() ?? "")));
+  await payer.goto(link!);
+  await expect(
+    payer.getByRole("heading", { name: "River Cafe" }),
+  ).toBeVisible();
   await expect(payer.locator("body")).not.toContainText("demo@bank");
   await payer.reload();
-  await payer.getByRole("button", { name: "Continue to UPI" }).click();
+  await payer.getByRole("button", { name: "Continue to UPI app" }).click();
   const uri = await payer
     .getByRole("link", { name: "Open UPI app" })
     .getAttribute("href");
   expect(new URL(uri!).searchParams.get("pa")).toBe("demo@bank");
   expect(new URL(uri!).searchParams.get("am")).toBe("12.50");
+  const key = link!.split(".").at(-1)!;
+  expect(sent.length).toBeGreaterThan(3);
+  expect(sent.filter((r) => r.includes(key) || r.includes("demo@"))).toEqual(
+    [],
+  );
   await payer.reload();
   await expect(payer.getByText(/reached its use limit/)).toBeVisible();
   await page.reload();
@@ -87,26 +100,30 @@ test("upload, download, rotate and revoke across browser sessions", async ({
   await expect(page.getByText(/reached its use limit/)).toBeVisible();
   await page.getByLabel("UPI ID").fill("test@bank");
   await page.getByLabel("Display name").fill("New request");
-  await page.getByRole("button", { name: "Create masked QR" }).click();
+  await page.getByRole("button", { name: "Create hidden QR" }).click();
   const token = () =>
-    page.evaluate(
-      () => JSON.parse(localStorage.getItem("maskpay_passes_v3")!)[0].token,
-    );
+    page.evaluate(() => {
+      const pass = JSON.parse(localStorage.getItem("maskpay_passes_v4")!)[0];
+      return pass.id + "." + pass.key;
+    });
   await expect(page.getByRole("button", { name: "Replace" })).toBeVisible();
   const first = await token();
   await page.getByRole("button", { name: "Replace" }).click();
-  await page.getByRole("button", { name: "Confirm rotate" }).click();
+  await page.getByRole("button", { name: "Yes, replace it" }).click();
   await expect.poll(token).not.toBe(first);
   const second = await token();
-  await payer.goto(new URL("/pay/" + first, link).href);
-  await expect(payer.getByText("Pass unavailable")).toBeVisible();
-  await payer.goto(new URL("/pay/" + second, link).href);
-  await page.getByRole("button", { name: "Revoke", exact: true }).click();
-  await page.getByRole("button", { name: "Confirm revoke" }).click();
-  await expect(page.getByText(/Pass revoked\. The old/)).toBeVisible();
-  await expect(page.locator(".draft-qr")).toHaveText("Pass revoked");
-  await expect(page.locator("canvas.burn")).toHaveCount(0);
-  await payer.getByRole("button", { name: "Continue to UPI" }).click();
+  await payer.goto(new URL("/pay#" + first, link).href);
+  await expect(payer.getByText("no longer available")).toBeVisible();
+  await payer.goto(new URL("/pay#" + second, link).href);
+  await expect(
+    payer.getByRole("heading", { name: "New request" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Switch off", exact: true }).click();
+  await page.getByRole("button", { name: "Yes, switch it off" }).click();
+  await expect(page.getByText(/Switched off\. The old/)).toBeVisible();
+  await expect(page.locator(".off-note")).toContainText("switched off");
+  await expect(page.locator(".real-qr")).toHaveCount(0);
+  await payer.getByRole("button", { name: "Continue to UPI app" }).click();
   await expect(payer.locator("section").getByRole("alert")).toContainText(
     "revoked",
   );
@@ -120,8 +137,9 @@ test("mobile layout, profiles, split and direct output", async ({ page }) => {
     360,
   );
   await page
-    .locator("header")
-    .getByRole("link", { name: "Open studio" })
+    .locator(".stop")
+    .first()
+    .getByRole("link", { name: "Make my QR" })
     .click();
   await page.getByLabel("UPI ID").fill("person@bank");
   await page.getByLabel("Display name").fill("Riverside");
@@ -137,31 +155,115 @@ test("mobile layout, profiles, split and direct output", async ({ page }) => {
   await expect(page.getByLabel("Use limit")).toHaveValue("3");
   await page.getByRole("button", { name: "Direct UPI" }).click();
   await page.getByRole("button", { name: "Create direct QR" }).click();
-  await expect(page.getByText("Copy UPI URI")).toBeVisible();
+  await expect(page.getByText("Copy UPI link")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
     360,
   );
 });
-test("landing controls, keyboard navigation, reduced motion and unsupported QR", async ({
+test("a code guards the UPI ID, wrong tries lock the pass", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/dashboard");
+  await page.getByLabel("UPI ID").fill("9876543210@bank");
+  await expect(page.getByText(/is your phone number/)).toBeVisible();
+  await page.getByLabel("Display name").fill("River Cafe");
+  await page.getByLabel(/Ask for a 4-digit code/).check();
+  await page.getByRole("button", { name: "Create hidden QR" }).click();
+  const pin = (await page.getByTestId("pin").textContent())!;
+  const hash = await page.evaluate(() => {
+    const pass = JSON.parse(localStorage.getItem("maskpay_passes_v4")!)[0];
+    return "#" + pass.id + "." + pass.key;
+  });
+  const payer = await context.newPage();
+  await payer.goto("/pay" + hash);
+  const code = payer.getByLabel("4-digit code from the sender");
+  const go = payer.getByRole("button", { name: "Continue to UPI app" });
+  const wrong = pin === "0000" ? "1111" : "0000";
+  await code.fill(wrong);
+  await go.click();
+  await expect(payer.getByText("Wrong code. 4 tries left.")).toBeVisible();
+  await code.fill(pin);
+  await go.click();
+  await expect(
+    payer.getByRole("link", { name: "Open UPI app" }),
+  ).toHaveAttribute("href", /9876543210%40bank/);
+  await payer.reload();
+  for (const left of ["3 tries", "2 tries", "1 try"]) {
+    await code.fill(wrong);
+    await go.click();
+    await expect(payer.getByText(`Wrong code. ${left} left.`)).toBeVisible();
+  }
+  await code.fill(wrong);
+  await go.click();
+  await expect(payer.getByText(/Too many wrong codes/)).toBeVisible();
+});
+test("a lost reply can be retried without spending a second use", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/dashboard");
+  await page.getByLabel("UPI ID").fill("demo@bank");
+  await page.getByLabel("Display name").fill("River Cafe");
+  await page.getByLabel("Use limit").selectOption("1");
+  await page.getByRole("button", { name: "Create hidden QR" }).click();
+  await expect(page.locator(".real-qr")).toBeVisible();
+  const hash = await page.evaluate(() => {
+    const pass = JSON.parse(localStorage.getItem("maskpay_passes_v4")!)[0];
+    return "#" + pass.id + "." + pass.key;
+  });
+  const payer = await context.newPage();
+  await payer.goto("/pay" + hash);
+  // The server handles the first request, but its reply never arrives.
+  await payer.route(
+    "**/api/pass/use",
+    async (route) => {
+      await route.fetch();
+      await route.abort();
+    },
+    { times: 1 },
+  );
+  const go = payer.getByRole("button", { name: "Continue to UPI app" });
+  await go.click();
+  await expect(payer.locator(".problem")).toBeVisible();
+  await go.click();
+  await expect(payer.getByRole("link", { name: "Open UPI app" })).toBeVisible();
+});
+test("an uploaded QR shows what it exposed, and erase switches passes off first", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/dashboard");
+  const image = await QRCode.toBuffer(
+    "upi://pay?pa=demo@bank&pn=River%20Cafe&mc=5411",
+    { width: 420 },
+  );
+  await page
+    .getByLabel("QR image")
+    .setInputFiles({ name: "qr.png", mimeType: "image/png", buffer: image });
+  await expect(page.locator(".exposed")).toContainText("Merchant code");
+  await page.getByRole("button", { name: "Save profile locally" }).click();
+  await page.getByRole("button", { name: "Create hidden QR" }).click();
+  await expect(page.locator(".real-qr")).toBeVisible();
+  const hash = await page.evaluate(() => {
+    const pass = JSON.parse(localStorage.getItem("maskpay_passes_v4")!)[0];
+    return "#" + pass.id + "." + pass.key;
+  });
+  await page.getByRole("button", { name: "Erase my data" }).click();
+  await page.getByRole("button", { name: "Switch off and erase" }).click();
+  await expect(page.getByText(/saved data erased/)).toBeVisible();
+  const kept = await page.evaluate(() =>
+    Object.keys(localStorage).filter((k) => k !== "maskpay_motion"),
+  );
+  expect(kept).toEqual([]);
+  const payer = await context.newPage();
+  await payer.goto("/pay" + hash);
+  await expect(payer.getByText("The creator revoked this pass.")).toBeVisible();
+});
+test("unsupported QR images are explained and dialogs close with Escape", async ({
   page,
 }) => {
-  const errors: string[] = [];
-  page.on("pageerror", (err) => errors.push(err.message));
-  page.on("console", (msg) => {
-    if (msg.type() === "error") errors.push(msg.text());
-  });
-  await page.goto("/");
-  await page.getByRole("button", { name: "Pause animations" }).click();
-  await expect(page.locator("html")).toHaveAttribute("data-paused", "");
-  await page.getByRole("button", { name: "Resume animations" }).click();
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.locator("header").getByText("How it works").click();
-  for (const name of ["Sealed", "Burned", "Renewed"]) {
-    const chapter = page.getByRole("button", { name });
-    await chapter.click();
-    await expect(chapter).toHaveAttribute("aria-pressed", "true");
-  }
-  await page.getByRole("link", { name: "Create a pass" }).click();
+  await page.goto("/dashboard");
   const invalid = await QRCode.toBuffer("https://example.com/", { width: 420 });
   await page
     .getByLabel("QR image")
@@ -170,5 +272,4 @@ test("landing controls, keyboard navigation, reduced motion and unsupported QR",
   await page.getByRole("button", { name: "Profiles" }).click();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).not.toBeVisible();
-  expect(errors).toEqual([]);
 });
