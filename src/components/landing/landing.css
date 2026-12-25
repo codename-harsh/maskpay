@@ -137,7 +137,7 @@
 .stop .audience {
   color: var(--grey);
   font-size: 17px;
-  max-width: 42ch;
+  max-width: 36ch;
 }
 .actions {
   display: flex;

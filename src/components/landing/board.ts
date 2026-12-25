@@ -349,13 +349,17 @@ export function createBoard(
     const s = stops[i],
       e = stops[i + 1];
     const portrait = clamp((1.15 - width / height) / 0.6);
+    // Older 4:3 screens have less width beside the text, so step back a little.
+    const squeeze = clamp((1.6 - width / height) / 0.4) * (1 - portrait) * 0.17;
     const mix = (u: number, v: number) => u + (v - u) * t;
     to.fromArray(s.to).lerp(a.fromArray(e.to), t);
     from.fromArray(s.from).lerp(a.fromArray(e.from), t);
     to.y += mix(s.rise, e.rise) * portrait;
     from.y += mix(s.rise, e.rise) * portrait;
     veil(mix(s.veil, e.veil));
-    from.sub(to).multiplyScalar(1 + (mix(s.tall, e.tall) - 1) * portrait);
+    from
+      .sub(to)
+      .multiplyScalar(1 + (mix(s.tall, e.tall) - 1) * portrait + squeeze);
     // Tall screens look more squarely at the board, so nothing is cut off.
     from.x *= 1 - 0.45 * portrait;
     from.add(to);
