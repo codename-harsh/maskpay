@@ -1,4 +1,5 @@
 import { request } from "./browser";
+import { validUtr, type Claim, type ClaimState } from "./claims";
 import {
   fromHash,
   lock,
@@ -135,3 +136,40 @@ export async function usePass(pass: OpenPass, receipt: string, pin: string) {
     "MP" + receipt.replace(/\W|_/g, ""),
   );
 }
+
+/** The payer's side of a claim. The receipt shows that this visit spent a use. */
+export const sendClaim = async (link: Link, receipt: string, utr: string) =>
+  request<{ state: ClaimState }>("/api/pass/claim", {
+    id: link.id,
+    proof: await proof(link),
+    receipt,
+    box: await lock(link, "utr", utr),
+  });
+export const claimState = async (link: Link, receipt: string) =>
+  request<{ state: ClaimState | "" }>("/api/pass/status", {
+    id: link.id,
+    proof: await proof(link),
+    receipt,
+  });
+
+/** The creator's side. Anything that is not a UTR came from a tampered page. */
+export async function readClaim(pass: ManagedPass, claim: Claim) {
+  try {
+    const utr = await unlock<unknown>(pass, "utr", claim.box);
+    return typeof utr === "string" && validUtr(utr) ? utr : "";
+  } catch {
+    return "";
+  }
+}
+export const resolveClaim = async (
+  pass: ManagedPass,
+  ref: string,
+  state: ClaimState,
+) =>
+  request("/api/pass/resolve", {
+    id: pass.id,
+    proof: await proof(pass),
+    ownerKey: pass.ownerKey,
+    ref,
+    state,
+  });

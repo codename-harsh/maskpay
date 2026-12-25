@@ -3,7 +3,12 @@ import { RequestError } from "./passes";
 const traffic = new Map<string, { until: number; count: number }>();
 // Per minute and per address. Status polling has its own, larger allowance so a
 // shared connection with several open studios does not block payments.
-const allowance: Record<string, number> = { create: 30, events: 300, use: 40 };
+const allowance: Record<string, number> = {
+  create: 30,
+  events: 300,
+  status: 200,
+  use: 40,
+};
 // A small per-instance burst guard. Durable quotas belong at the edge.
 function throttle(request: Request, action: string) {
   const source =

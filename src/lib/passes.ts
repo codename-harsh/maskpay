@@ -1,4 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
+import { CLAIM_GRACE, type Claim, type ClaimState } from "./claims";
 import { hash, secret } from "./crypto";
 import { read, write, type RecordData } from "./pass-store";
 import { limitsIssue } from "./upi-parser";
@@ -15,6 +16,7 @@ export class RequestError extends Error {
 export const MAX_MISSES = 5;
 // Enough to recognise a retry. A pass allows at most 100 limited uses.
 const RECEIPTS = 100;
+const CLAIMS = 100;
 
 type Body = Record<string, unknown>;
 const matches = (value: string, digest: string) =>
@@ -69,6 +71,7 @@ export async function create(body: Body) {
     uses: 0,
     misses: 0,
     receipts: [],
+    claims: [],
     revoked: false,
     ownerHash: hash(ownerKey),
     proofHash: hash(proof),
@@ -78,7 +81,26 @@ export async function create(body: Body) {
   return { ...limits(data), ownerKey };
 }
 
-export type Action = "preview" | "use" | "rotate" | "revoke" | "events";
+export const actions = [
+  "preview",
+  "use",
+  "claim",
+  "status",
+  "rotate",
+  "revoke",
+  "events",
+  "resolve",
+] as const;
+export type Action = (typeof actions)[number];
+const ownerActions: Action[] = ["rotate", "revoke", "events", "resolve"];
+// These settle a payment that already started, so they outlive the pass a bit.
+const lateActions: Action[] = [
+  "claim",
+  "status",
+  "events",
+  "resolve",
+  "revoke",
+];
 
 export async function access(action: Action, body: Body) {
   const { id, proof } = link(body);
@@ -89,20 +111,55 @@ export async function access(action: Action, body: Body) {
     const { data, etag } = entry;
     if (data.revoked)
       throw new RequestError("The creator revoked this pass.", 410);
-    if (data.expires <= Date.now())
+    const grace = lateActions.includes(action) ? CLAIM_GRACE : 0;
+    if (data.expires + grace <= Date.now())
       throw new RequestError("This pass has expired.", 410);
 
-    if (action === "rotate" || action === "revoke" || action === "events") {
+    if (ownerActions.includes(action)) {
       if (
         typeof body.ownerKey !== "string" ||
         !matches(body.ownerKey, data.ownerHash)
       )
         throw new RequestError("Only the creator can manage this pass.", 403);
       if (action === "events")
-        return { ...limits(data), locked: data.misses >= MAX_MISSES };
+        return {
+          ...limits(data),
+          locked: data.misses >= MAX_MISSES,
+          claims: data.claims.map(({ ref, box, at, state }): Claim => ({
+            ref,
+            box,
+            at,
+            state,
+          })),
+        };
+      if (action === "resolve") {
+        const state = text(
+          body.state,
+          /^(received|missing)$/,
+          "Invalid request.",
+        ) as ClaimState;
+        const claim = data.claims.find((c) => c.ref === body.ref);
+        if (!claim)
+          throw new RequestError(
+            "The payer changed this number. Check it again.",
+            409,
+          );
+        const claims = data.claims.map((c) =>
+          c === claim ? { ...c, state } : c,
+        );
+        if (!(await write(id, { ...data, claims }, etag))) continue;
+        return { state };
+      }
       if (action === "revoke") {
         // Drop the encrypted details at once instead of waiting for cleanup.
-        const next = { ...data, revoked: true, card: "", vpa: "", pinHash: "" };
+        const next = {
+          ...data,
+          revoked: true,
+          card: "",
+          vpa: "",
+          pinHash: "",
+          claims: [],
+        };
         if (!(await write(id, next, etag))) continue;
         return { revoked: true };
       }
@@ -116,6 +173,8 @@ export async function access(action: Action, body: Body) {
         uses: 0,
         misses: 0,
         receipts: [],
+        // Sealed with the old key, so the new link could not open them.
+        claims: [],
       };
       if (!(await write(id, next, etag))) continue;
       return limits(next);
@@ -123,10 +182,35 @@ export async function access(action: Action, body: Body) {
 
     // A lost response must not burn a use. The same receipt gets the same box.
     const receipt =
-      action === "use"
+      action === "use" || action === "claim" || action === "status"
         ? hash(text(body.receipt, /^[\w-]{22}$/, "Invalid request."))
         : "";
-    if (receipt && data.receipts.includes(receipt)) return { vpa: data.vpa };
+    const used = !!receipt && data.receipts.includes(receipt);
+
+    if (action === "claim" || action === "status") {
+      // Holding the link is not enough. Only someone who continued may claim.
+      if (!used) throw new RequestError("Continue to your UPI app first.", 403);
+      const claim = data.claims.find((c) => c.receipt === receipt);
+      if (action === "status") return { state: claim?.state ?? "" };
+      const box = text(body.box, /^[\w-]{56}$/, "Invalid request.");
+      if (claim?.state === "received") return { state: claim.state };
+      if (!claim && data.claims.length >= CLAIMS)
+        throw new RequestError(
+          "This pass has too many claims. Send the UTR to the receiver yourself.",
+          409,
+        );
+      const next = {
+        receipt,
+        ref: secret(),
+        box,
+        at: Date.now(),
+        state: "waiting" as const,
+      };
+      const claims = [...data.claims.filter((c) => c !== claim), next];
+      if (!(await write(id, { ...data, claims }, etag))) continue;
+      return { state: next.state };
+    }
+    if (used) return { vpa: data.vpa };
 
     if (data.misses >= MAX_MISSES)
       throw new RequestError(

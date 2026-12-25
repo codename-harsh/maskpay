@@ -21,6 +21,7 @@ import {
   unlock,
 } from "../src/lib/seal";
 import { jsonBody } from "../src/lib/api";
+import { CLAIM_GRACE, validUtr, type Claim } from "../src/lib/claims";
 
 const vpa = "sample@bank";
 const card = {
@@ -207,6 +208,89 @@ test("server clock enforces expiry even if a pass was already opened", async (t)
   await access("preview", auth);
   t.mock.timers.tick(15 * 60 * 1000);
   await assert.rejects(spend(auth), { status: 410 });
+});
+const utr = "412345678901";
+async function claimed(options = {}) {
+  const pass = await issue(options);
+  const receipt = token();
+  await access("use", { ...pass.auth, receipt });
+  const send = async (value = utr, as = receipt) =>
+    access("claim", {
+      ...pass.auth,
+      receipt: as,
+      box: await lock(pass.link, "utr", value),
+    });
+  const owner = { ...pass.auth, ownerKey: pass.ownerKey };
+  const claims = async () =>
+    ((await access("events", owner)) as { claims: Claim[] }).claims;
+  const status = () => access("status", { ...pass.auth, receipt });
+  return { ...pass, receipt, send, owner, claims, status };
+}
+test("only someone who spent a use can claim, and only the owner sees the UTR", async () => {
+  const { link, auth, send, claims, status } = await claimed({ limit: 2 });
+  await assert.rejects(send(utr, token()), { status: 403 });
+  assert.deepEqual(await status(), { state: "" });
+  assert.deepEqual(await send(), { state: "waiting" });
+  const [claim] = await claims();
+  assert.equal(await unlock(link, "utr", claim.box), utr);
+  assert.ok(!JSON.stringify((await read(link.id))!.data).includes(utr));
+  assert.ok(!("claims" in (await access("preview", auth))));
+  assert.deepEqual(await status(), { state: "waiting" });
+  await assert.rejects(access("events", auth), { status: 403 });
+});
+test("a decision applies only to the number the owner saw", async () => {
+  const { auth, send, owner, claims, status } = await claimed();
+  await send();
+  const [old] = await claims();
+  await send("999999999999");
+  const list = await claims();
+  assert.equal(list.length, 1);
+  const decide = (ref: string, state: string, who: object = owner) =>
+    access("resolve", { ...who, ref, state });
+  await assert.rejects(decide(old.ref, "received"), { status: 409 });
+  await assert.rejects(decide(list[0].ref, "received", auth), { status: 403 });
+  await assert.rejects(decide(list[0].ref, "verified"), { status: 400 });
+  await decide(list[0].ref, "missing");
+  assert.deepEqual(await status(), { state: "missing" });
+  await send();
+  await decide((await claims())[0].ref, "received");
+  // A confirmed claim cannot be swapped for another number.
+  assert.deepEqual(await send("999999999999"), { state: "received" });
+  assert.equal((await claims())[0].state, "received");
+});
+test("claims from many payers survive arriving together", async () => {
+  const { auth, link, claims } = await claimed({ limit: 0 });
+  const receipts = [token(), token(), token()];
+  for (const receipt of receipts) await access("use", { ...auth, receipt });
+  await Promise.all(
+    receipts.map(async (receipt) =>
+      access("claim", { ...auth, receipt, box: await lock(link, "utr", utr) }),
+    ),
+  );
+  assert.equal((await claims()).length, 3);
+});
+test("a claim can arrive shortly after expiry, but the ID stays closed", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+  const { auth, receipt, send, claims, status } = await claimed();
+  t.mock.timers.tick(15 * 60000 + 1);
+  await assert.rejects(access("use", { ...auth, receipt }), { status: 410 });
+  assert.deepEqual(await send(), { state: "waiting" });
+  assert.equal((await claims()).length, 1);
+  t.mock.timers.tick(CLAIM_GRACE);
+  await assert.rejects(send(), { status: 410 });
+  await assert.rejects(status(), { status: 410 });
+});
+test("switching off removes claims, and a UTR is exactly 12 digits", async () => {
+  const { auth, link, send, owner, receipt } = await claimed();
+  await send();
+  await assert.rejects(access("claim", { ...auth, receipt, box: utr }), {
+    status: 400,
+  });
+  await access("revoke", owner);
+  assert.deepEqual((await read(link.id))!.data.claims, []);
+  await assert.rejects(send(), { status: 410 });
+  for (const value of ["", "12345678901", utr + "1", "41234567890a"])
+    assert.equal(validUtr(value), false);
 });
 test("old link formats and guessed proofs are refused", async () => {
   const { auth } = await issue();

@@ -4,6 +4,7 @@
 // server only ever sees the id. It stores two boxes it cannot open:
 //   card = display name, amount, note and bank handle (released on preview)
 //   vpa  = the full UPI ID                            (released on use)
+// A payer may add a third kind, utr, which only the creator is given.
 // "proof" is derived from the key. It lets the server refuse strangers who
 // know an id, without teaching the server the key itself.
 
@@ -13,6 +14,7 @@ export type Card = {
   note: string;
   masked: string;
 };
+type Label = "card" | "vpa" | "utr";
 export type Link = { id: string; key: string };
 
 const bytes = new TextEncoder();
@@ -89,7 +91,7 @@ const options = (link: Link, label: string, iv: Uint8Array<ArrayBuffer>) => ({
   iv,
   additionalData: bytes.encode(link.id + "/" + label),
 });
-export async function lock(link: Link, label: "card" | "vpa", value: unknown) {
+export async function lock(link: Link, label: Label, value: unknown) {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const data = await crypto.subtle.encrypt(
     options(link, label, iv),
@@ -103,7 +105,7 @@ export async function lock(link: Link, label: "card" | "vpa", value: unknown) {
 }
 export async function unlock<T>(
   link: Link,
-  label: "card" | "vpa",
+  label: Label,
   box: string,
 ): Promise<T> {
   const data = decode(box);

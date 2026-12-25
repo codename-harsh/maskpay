@@ -1,4 +1,5 @@
 import { BlobPreconditionFailedError, get, put } from "@vercel/blob";
+import { CLAIM_GRACE, type Claim } from "./claims";
 import { open, seal, secret } from "./crypto";
 
 // card and vpa are encrypted in the creator's browser. The server holds no key.
@@ -12,6 +13,7 @@ export type RecordData = {
   uses: number;
   misses: number;
   receipts: string[];
+  claims: (Claim & { receipt: string })[];
   ownerHash: string;
   proofHash: string;
   revoked: boolean;
@@ -51,7 +53,11 @@ export async function write(id: string, data: RecordData, etag?: string) {
     if (memory.get(name)?.etag !== etag) return false;
     for (const [key, entry] of memory)
       if (entry.expires < Date.now()) memory.delete(key);
-    memory.set(name, { value, etag: secret(), expires: data.expires });
+    memory.set(name, {
+      value,
+      etag: secret(),
+      expires: data.expires + CLAIM_GRACE,
+    });
     return true;
   }
   try {
