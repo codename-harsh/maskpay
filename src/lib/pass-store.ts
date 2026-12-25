@@ -1,12 +1,19 @@
 import { BlobPreconditionFailedError, get, put } from "@vercel/blob";
 import { open, seal, secret } from "./crypto";
-import type { Settings } from "./upi-parser";
 
-export type RecordData = Settings & {
+// card and vpa are encrypted in the creator's browser. The server holds no key.
+export type RecordData = {
+  card: string;
+  vpa: string;
+  pinHash: string;
+  minutes: number;
+  limit: number;
   expires: number;
   uses: number;
+  misses: number;
+  receipts: string[];
   ownerHash: string;
-  shareHash: string;
+  proofHash: string;
   revoked: boolean;
 };
 type Entry = { etag: string; value: string; expires: number };

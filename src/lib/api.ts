@@ -1,15 +1,19 @@
 import { RequestError } from "./passes";
 
 const traffic = new Map<string, { until: number; count: number }>();
+// Per minute and per address. Status polling has its own, larger allowance so a
+// shared connection with several open studios does not block payments.
+const allowance: Record<string, number> = { create: 30, events: 300, use: 40 };
 // A small per-instance burst guard. Durable quotas belong at the edge.
-function throttle(request: Request) {
-  const source = request.headers.get("x-vercel-forwarded-for") || "local";
+function throttle(request: Request, action: string) {
+  const source =
+    action + "/" + (request.headers.get("x-vercel-forwarded-for") || "local");
   const current = traffic.get(source);
   const now = Date.now();
   if (!current || current.until <= now) {
     if (traffic.size >= 5000) traffic.clear();
     traffic.set(source, { until: now + 60000, count: 1 });
-  } else if (++current.count > 60)
+  } else if (++current.count > (allowance[action] ?? 60))
     throw new RequestError("Too many requests. Try again in a minute.", 429);
 }
 
@@ -39,14 +43,16 @@ export async function jsonBody(
   } catch {}
   throw new RequestError("Invalid request.");
 }
-export async function handle(request: Request, run: () => Promise<unknown>) {
+export async function handle(
+  request: Request,
+  action: string,
+  run: () => Promise<unknown>,
+) {
   const headers = { "Cache-Control": "private, no-store" };
   try {
-    if (request.method === "POST") {
-      if (request.headers.get("sec-fetch-site") === "cross-site")
-        throw new RequestError("Open the pass on MaskPay.", 403);
-      throttle(request);
-    }
+    if (request.headers.get("sec-fetch-site") === "cross-site")
+      throw new RequestError("Open the pass on MaskPay.", 403);
+    throttle(request, action);
     return Response.json(await run(), { headers });
   } catch (error) {
     if (error instanceof RequestError)
