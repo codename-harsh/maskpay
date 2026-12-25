@@ -12,7 +12,8 @@ MaskPay makes a UPI QR you can switch off. It hides your UPI ID, expires on time
 2. Set an amount, a lifetime and a use limit. Optionally ask for a 4-digit code.
 3. Select **Create hidden QR**. Save the PNG or copy the link.
 4. The payer scans with the phone camera, sees the name, amount and bank handle, and continues to a UPI app. That spends one use.
-5. **Switch off** or **Replace** the pass at any time. **Erase my data** switches off every active pass, then clears this browser.
+5. After paying, the payer can tap **I've paid** and send the 12-digit UTR. It appears in the studio. Find it in your bank or UPI app, then choose **Money received** or **Not found**.
+6. **Switch off** or **Replace** the pass at any time. **Erase my data** switches off every active pass, then clears this browser.
 
 Use a fictional ID such as `demo@invalid` for a demonstration, and stop before authorizing a payment.
 
@@ -23,12 +24,12 @@ Use a fictional ID such as `demo@invalid` for a demonstration, and stop before a
 | Has a photo of the QR | A web link | The UPI ID, until they open the link and continue |
 | Opens the link | Display name, amount, note, bank handle | The UPI ID |
 | Continues | The UPI ID. Their app may show the registered name | Other passes |
-| MaskPay's server | Expiry, limits and use count | UPI ID, name, amount, note, 4-digit code |
+| MaskPay's server | Expiry, limits, use count, number and state of payment claims | UPI ID, name, amount, note, 4-digit code, UTR |
 
 What this does not do:
 
 - It cannot take back an ID that someone already received.
-- It cannot confirm a payment. Only a bank or payment app can.
+- It cannot confirm a payment. A UTR is only the payer's claim until the receiver finds it in their bank.
 - The hosting provider still sees ordinary request data such as IP addresses.
 - The encryption code is served by the same site. Someone who controls the deployment could change it, so the promise covers stored data and logs, not a malicious release.
 - A display name is typed by the sender and is not verified.
@@ -60,7 +61,8 @@ sequenceDiagram
 - **Limits stay on the server.** Expiry, revocation, use limits and code attempts are checked against the server clock. A conditional write with the current ETag stops two requests from spending the last use.
 - **Safe retries.** Each visit has a random receipt. If a reply is lost, repeating the receipt returns the same box and does not spend another use.
 - **Code lockout.** Five wrong codes lock the pass. The count lives in the record, so it holds across server instances.
-- **Local data.** Profiles and templates hold the raw UPI ID. Recent passes hold the link key, code and owner key. Anyone who can use the browser profile can read them.
+- **Payment claims.** The payer's browser encrypts the UTR. Only a visit that spent a use can send a claim, one per use. A decision names the exact submission the receiver saw, so a payer cannot swap the number under it. Claims stay open for 30 minutes after expiry. Switching off or replacing a pass deletes them.
+- **Local data.** Confirmed UTRs are kept to flag repeats. The payer's tab keeps its receipt, so a reload can continue. Profiles and templates hold the raw UPI ID. Recent passes hold the link key, code and owner key. Anyone who can use the browser profile can read them.
 - **One scene.** The landing page draws 2,172 tiles in two instanced meshes. Scroll position decides every frame, so scrolling back replays it in reverse. It renders only when something changes and lowers quality on slow devices. Text and a still image appear before any 3D code loads.
 
 See [design decisions](./docs/decisions.md) and [visual notes](./docs/visuals.md).
@@ -87,7 +89,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-The browser suite decodes the downloaded PNG, compares it with the clipboard, opens the pass as a payer, and checks that no request contains the link key or UPI ID. It also covers codes and lockout, lost replies, erasing data, motion settings, missing WebGL and the Hindi page. It scans the 3D board itself to prove that it is a working QR. Set `TEST_BROWSER=msedge` to use an installed Microsoft Edge. `TEST_BASE_URL` targets a deployed test environment and creates short-lived sample passes.
+The browser suite decodes the downloaded PNG, compares it with the clipboard, opens the pass as a payer, and checks that no request contains the link key or UPI ID. It also covers payment claims, codes and lockout, lost replies, erasing data, motion settings, missing WebGL and the Hindi page. It scans the 3D board itself to prove that it is a working QR. Set `TEST_BROWSER=msedge` to use an installed Microsoft Edge. `TEST_BASE_URL` targets a deployed test environment and creates short-lived sample passes.
 
 ## Deployment
 
@@ -106,7 +108,10 @@ Every action is `POST /api/pass/<action>` with a JSON body holding `id` and `pro
 | `create` | `card`, `vpa`, optional `pin`, `minutes`, `limit` | Store a pass. A zero limit means unlimited |
 | `preview` | | Return the encrypted card without spending a use |
 | `use` | `receipt`, optional `pin` | Spend a use and return the encrypted UPI ID |
-| `events` | `ownerKey` | Read the use count and lock state |
+| `claim` | `receipt`, `box` | Send or correct an encrypted UTR |
+| `status` | `receipt` | Read the state of your own claim |
+| `events` | `ownerKey` | Read the use count, lock state and claims |
+| `resolve` | `ownerKey`, `ref`, `state` | Mark a claim `received` or `missing` |
 | `rotate` | `ownerKey`, `nextProof`, `card`, `vpa`, optional `pin` | Replace the key and restart the limits |
 | `revoke` | `ownerKey` | Switch the pass off and delete its boxes |
 

@@ -21,6 +21,13 @@
 - **Rejected:** only limiting by IP. It is per server instance and easy to spread out.
 - **Cost:** someone with the link can lock it on purpose. The creator can replace the pass.
 
+## A UTR is a claim, not proof
+
+- **Context:** receivers want to match a payment to a pass, but a 12-digit number is easy to invent.
+- **Choice:** the payer sends an encrypted UTR and the receiver confirms it from their own bank. See `src/lib/claims.ts`.
+- **Rejected:** showing "paid" as soon as a UTR is entered, which would help fraud. A payment gateway, which needs a merchant account for each receiver.
+- **Cost:** checking is manual. Repeats are flagged only in the browser that confirmed the first one.
+
 ## Plain Three.js with GSAP and Lenis
 
 - **Context:** one scene driven by scroll, loaded after the text.
