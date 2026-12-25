@@ -4,6 +4,7 @@ type Stop = { title: string; text: string };
 type Copy = {
   nav: { how: string; who: string; faq: string; studio: string; other: string };
   motion: [on: string, off: string];
+  play: string;
   make: string;
   how: string;
   audience: string;
@@ -23,6 +24,7 @@ export const copy: Record<Lang, Copy> = {
       other: "हिन्दी",
     },
     motion: ["Motion on", "Motion off"],
+    play: "Your device asked for less motion. Play the full film",
     make: "Make my QR",
     how: "See how it works",
     audience:
@@ -120,6 +122,7 @@ export const copy: Record<Lang, Copy> = {
       other: "English",
     },
     motion: ["एनिमेशन चालू", "एनिमेशन बंद"],
+    play: "आपके डिवाइस ने कम एनिमेशन माँगा है। पूरी फ़िल्म चलाएँ",
     make: "मेरा QR बनाएँ",
     how: "कैसे काम करता है",
     audience: "उन फ़्रीलांसरों, दुकानदारों और ग्रुप के लिए जो चैट में QR भेजते हैं।",

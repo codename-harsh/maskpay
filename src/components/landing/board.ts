@@ -5,14 +5,18 @@ import {
   Fog,
   InstancedMesh,
   Mesh,
+  MeshLambertMaterial,
   MeshStandardMaterial,
   Object3D,
   PCFShadowMap,
   PerspectiveCamera,
+  Plane,
   PlaneGeometry,
   PMREMGenerator,
+  Raycaster,
   Scene,
   SpotLight,
+  Vector2,
   Vector3,
   WebGLRenderer,
 } from "three";
@@ -27,7 +31,9 @@ const QR = 33,
 const COLUMNS = 73,
   ROWS = 11;
 const UNIT = 0.1;
-const palette = ["#1c1815", "#efe6d5", "#ff2f73"].map((c) => new Color(c));
+const palette = ["#1c1815", "#efe6d5", "#ff2f73", "#2b2520"].map(
+  (c) => new Color(c),
+);
 
 const clamp = (v: number) => Math.min(1, Math.max(0, v));
 const smooth = (v: number) => {
@@ -40,13 +46,26 @@ const noise = (n: number) => {
 };
 
 type Order = (x: number, y: number, i: number) => number;
+/**
+ * How tiles travel while they change. All of it is a pure function of scroll,
+ * so going back up plays it in reverse.
+ */
+type Move = "flip" | "burst" | "fall" | "rise";
 // Each frame says which tiles face out from scroll position `at` onwards.
-type Frame = { at: number; span: number; cells: Uint8Array; order: Order };
+type Frame = {
+  at: number;
+  span: number;
+  cells: Uint8Array;
+  order: Order;
+  move?: Move;
+};
 const diagonal: Order = (x, y) => (x + y) / 2;
 const upward: Order = (_, y) => 1 - y;
 const outward: Order = (x, y) => Math.hypot(x - 0.5, y - 0.5) * 1.4;
 const scatter: Order = (_x, _y, i) => noise(i);
 const across: Order = (x) => x;
+// The wall behind reacts from the board outwards.
+const around: Order = (x, y) => Math.hypot((x - 0.5) * 1.5, y - 0.75);
 
 /**
  * Camera and target for each stop. On tall screens `tall` moves the camera back
@@ -95,8 +114,8 @@ const stops: Stop[] = [
     veil: 0,
   },
   {
-    from: [-2.7, -1.6, 7.9],
-    to: [0, -0.1, 0],
+    from: [-2.5, 0.1, 8.4],
+    to: [0, -0.72, 0],
     tall: 1.9,
     rise: 0,
     shift: 0.215,
@@ -113,79 +132,144 @@ const stops: Stop[] = [
 ];
 export const lastStop = stops.length - 1;
 
+const FLOOR = -2.52;
+type Touch = { x: number; y: number; power: number };
+type Options = {
+  frames: Frame[];
+  size: number;
+  top: number;
+  seed: number;
+  z?: number;
+};
+
 class Tiles {
   mesh: InstancedMesh;
-  private angle = new Float32Array(0);
+  private state: Float32Array;
   constructor(
     readonly columns: number,
     readonly rows: number,
-    private size: number,
-    private top: number,
-    private frames: Frame[],
-    private seed: number,
-    bevel: number,
+    private options: Options,
   ) {
     const count = columns * rows;
+    const { size, z: depth = 0 } = options;
     this.mesh = new InstancedMesh(
       new RoundedBoxGeometry(
         size * 0.97,
         size * 0.97,
         size * 0.5,
-        bevel,
+        1,
         size * 0.1,
       ),
-      new MeshStandardMaterial({ roughness: 0.42, metalness: 0 }),
+      depth < 0
+        ? new MeshLambertMaterial()
+        : new MeshStandardMaterial({ roughness: 0.42, metalness: 0 }),
       count,
     );
     this.mesh.castShadow = this.mesh.receiveShadow = true;
     this.mesh.frustumCulled = false;
-    this.angle = new Float32Array(count).fill(NaN);
+    this.state = new Float32Array(count).fill(NaN);
   }
-  /** `pulse` runs 0 to 1 once, when the page opens. */
-  update(p: number, pulse: number) {
-    let index = this.frames.length - 1;
-    while (index > 0 && this.frames[index].at > p) index--;
-    const frame = this.frames[index];
-    const before = this.frames[Math.max(0, index - 1)].cells;
-    const { columns, rows, size, angle } = this;
+  /**
+   * `open` runs 0 to 1 once, when the page opens. `glint` is a ridge that
+   * crosses the board now and then, and `touch` is the pointer on the board.
+   */
+  update(p: number, open: number, glint: number, touch: Touch) {
+    const { columns, rows, state } = this;
+    const { frames, size, top, seed, z: depth = 0 } = this.options;
+    let index = frames.length - 1;
+    while (index > 0 && frames[index].at > p) index--;
+    const frame = frames[index];
+    const before = frames[Math.max(0, index - 1)].cells;
+    const move = frame.move ?? "flip";
     let changed = false;
-    for (let i = 0; i < angle.length; i++) {
+    for (let i = 0; i < state.length; i++) {
       const cx = i % columns,
         cy = Math.floor(i / columns);
       const x = cx / (columns - 1),
         y = cy / (rows - 1);
       const local = (progress: number, order: number) =>
-        smooth((progress - order * 0.62) / 0.38);
+        smooth((progress - order * 0.6) / 0.4);
+      const order = clamp(frame.order(x, y, i));
       let turn = 1;
-      if (index > 0 && before[i] !== frame.cells[i])
-        turn = local((p - frame.at) / frame.span, clamp(frame.order(x, y, i)));
-      const wave = pulse < 1 ? local(pulse, clamp(diagonal(x, y, i))) : 0;
-      const state = turn + wave * 4 + index * 16;
-      if (angle[i] === state) continue;
-      angle[i] = state;
+      if (index > 0 && (move !== "flip" || before[i] !== frame.cells[i]))
+        turn = local((p - frame.at) / frame.span, order);
+      const start = open < 1 ? local(open, clamp(outward(x, y, i))) : 1;
+
+      const homeX = (cx - (columns - 1) / 2) * size;
+      const homeY = top - (cy + 0.5) * size;
+      const away = move === "fall" ? turn : move === "rise" ? 1 - turn : 0;
+      const ridge = Math.exp(-(((x + y) / 2 - glint) ** 2) * 90);
+      const reach =
+        touch.power *
+        Math.exp(-((homeX - touch.x) ** 2 + (homeY - touch.y) ** 2) / 0.16);
+      const live = away > 0.01 ? 0 : ridge * 0.6 + reach;
+      const next = live > 0.004 ? NaN : turn + start * 4 + index * 16;
+      if (state[i] === next) continue;
+      state[i] = next;
       changed = true;
-      const lift = Math.sin(Math.PI * turn) + Math.sin(Math.PI * wave);
-      const jitter = noise(i + this.seed);
-      scratch.position.set(
-        (cx - (columns - 1) / 2) * size,
-        this.top - (cy + 0.5) * size,
-        0.02 + lift * size * 1.5 + (jitter - 0.5) * size * 0.09,
-      );
-      scratch.rotation.set(
-        (turn - 1) * Math.PI + wave * Math.PI * 2 + (jitter - 0.5) * 0.035,
-        (noise(i + this.seed + 9) - 0.5) * 0.035,
-        0,
-      );
+
+      const n1 = noise(i + seed),
+        n2 = noise(i + seed + 9),
+        n3 = noise(i + seed + 71);
+      const { position, rotation } = scratch;
+      position.set(homeX, homeY, depth + 0.02 + (n1 - 0.5) * size * 0.09);
+      rotation.set((n1 - 0.5) * 0.035, (n2 - 0.5) * 0.035, 0);
+
+      if (move === "flip") {
+        position.z += Math.sin(Math.PI * turn) * size * 2.4;
+        rotation.x += (turn - 1) * Math.PI;
+      } else if (move === "burst") {
+        fling(Math.sin(Math.PI * turn), n1, n2, n3);
+        rotation.x += (turn - 1) * Math.PI * 3;
+        rotation.y += turn * Math.PI * 2;
+      } else {
+        // A loose pile on the counter, in front of the board.
+        const heapX = homeX * 1.2 + (n1 - 0.5) * 1.5;
+        const heapZ = 0.75 + n2 * n2 * 2.1;
+        const heapY = FLOOR + size * 0.3 + n3 * n3 * 0.16;
+        const drop = move === "fall" ? away * away : away;
+        position.x += (heapX - homeX) * away;
+        position.y += (heapY - homeY) * drop;
+        position.z += (heapZ - depth) * Math.sqrt(away);
+        rotation.x -= away * Math.PI * (0.5 + 2 * Math.round(1 + n3));
+        rotation.z += away * n2 * Math.PI * 2;
+        if (move === "rise") {
+          const arc = Math.sin(Math.PI * turn);
+          const swirl = order * 7 + turn * 5;
+          position.x += Math.cos(swirl) * 1.5 * arc;
+          position.z += (Math.sin(swirl) + 1) * 0.9 * arc;
+        }
+      }
+      if (start < 1) {
+        fling(Math.sin(Math.PI * start), n1, n2, n3);
+        rotation.x += start * Math.PI * 2;
+        rotation.z += Math.sin(Math.PI * start) * (n2 - 0.5) * 3;
+      }
+      if (live) {
+        position.z += (ridge * 0.5 + reach * 2.6) * size;
+        rotation.x +=
+          ridge * 0.32 -
+          reach *
+            clamp(Math.abs(homeY - touch.y) * 3) *
+            Math.sign(homeY - touch.y) *
+            0.7;
+        rotation.y +=
+          reach *
+          clamp(Math.abs(homeX - touch.x) * 3) *
+          Math.sign(homeX - touch.x) *
+          0.7;
+      }
       scratch.updateMatrix();
       this.mesh.setMatrixAt(i, scratch.matrix);
       // The colour swaps while the tile is edge-on, like a two-sided tile.
+      const swap = move === "fall" ? 0.2 : 0.5;
       const face =
-        wave > 0.25 && wave < 0.75
+        start > 0.2 && start < 0.8 && n3 > 0.6
           ? 2
-          : turn < 0.5
+          : turn < swap
             ? before[i]
             : frame.cells[i];
-      tint.copy(palette[face]).multiplyScalar(0.93 + jitter * 0.09);
+      tint.copy(palette[face]).multiplyScalar(0.93 + n1 * 0.09);
       this.mesh.setColorAt(i, tint);
     }
     if (changed) {
@@ -195,6 +279,15 @@ class Tiles {
     return changed;
   }
 }
+/** Throws a tile out towards the camera and back. */
+function fling(amount: number, n1: number, n2: number, n3: number) {
+  const { position } = scratch;
+  const angle = n1 * Math.PI * 2;
+  position.x += (position.x * 0.8 + Math.cos(angle) * 1.5) * amount;
+  position.y += (position.y * 0.45 + Math.sin(angle) * 1.1 + 0.3) * amount;
+  position.z += (0.6 + n2 * n3 * 4.2) * amount;
+}
+const nowhere: Touch = { x: 9, y: 9, power: 0 };
 const scratch = new Object3D();
 const tint = new Color();
 
@@ -214,6 +307,7 @@ export function createBoard(
   codes: Codes,
   lost: () => void,
   veil: (amount: number) => void,
+  live: boolean,
 ) {
   const renderer = new WebGLRenderer({
     canvas,
@@ -242,43 +336,73 @@ export function createBoard(
 
   const qrTop = 2.16;
   const stripTop = qrTop - SIDE * UNIT - 0.1;
-  const code = new Tiles(
-    SIDE,
-    SIDE,
-    UNIT,
-    qrTop,
-    [
+  // Tiles are two-sided, so some land with the light face up.
+  const pile = qrCells(null).map((_, i) => (noise(i + 300) > 0.66 ? 1 : 0));
+  const code = new Tiles(SIDE, SIDE, {
+    size: UNIT,
+    top: qrTop,
+    seed: 0,
+    frames: [
       { at: -1, span: 1, cells: qrCells(codes.masked), order: diagonal },
-      { at: 0.3, span: 0.55, cells: qrCells(codes.direct), order: diagonal },
-      { at: 1.28, span: 0.6, cells: qrCells(codes.masked), order: upward },
-      { at: 3.25, span: 0.6, cells: qrCells(null), order: scatter },
-      { at: 4.25, span: 0.6, cells: qrCells(codes.yours), order: outward },
+      {
+        at: 0.2,
+        span: 0.66,
+        cells: qrCells(codes.direct),
+        order: scatter,
+        move: "burst",
+      },
+      { at: 1.24, span: 0.6, cells: qrCells(codes.masked), order: upward },
+      {
+        at: 3.2,
+        span: 0.72,
+        cells: pile,
+        order: (x, y, i) => (1 - y) * 0.55 + noise(i) * 0.45,
+        move: "fall",
+      },
+      {
+        at: 4.14,
+        span: 0.74,
+        cells: qrCells(codes.yours),
+        order: outward,
+        move: "rise",
+      },
     ],
-    0,
-    2,
-  );
-  const label = new Tiles(
-    COLUMNS,
-    ROWS,
-    UNIT / 2,
-    stripTop,
-    [
+  });
+  const label = new Tiles(COLUMNS, ROWS, {
+    size: UNIT / 2,
+    top: stripTop,
+    seed: 5000,
+    frames: [
       { at: -1, span: 1, cells: strip("########@UPI"), order: across },
       { at: 0.35, span: 0.4, cells: strip("ASHA.RAO@UPI"), order: across },
       { at: 1.4, span: 0.45, cells: strip("########@UPI"), order: across },
-      { at: 2.3, span: 0.25, cells: strip("USED 0 OF 5"), order: across },
+      { at: 2.35, span: 0.25, cells: strip("USED 0 OF 5"), order: across },
       ...[1, 2, 3, 4, 5].map((n) => ({
-        at: 2.55 + n * 0.12,
-        span: 0.09,
+        at: 2.66 + n * 0.075,
+        span: 0.065,
         cells: strip(`USED ${n} OF 5`),
         order: upward,
       })),
       { at: 3.35, span: 0.45, cells: strip("SWITCHED OFF"), order: across },
       { at: 4.4, span: 0.4, cells: strip("MAKE YOURS"), order: across },
     ],
-    5000,
-    1,
-  );
+  });
+  // Large tiles on the shop wall. They turn pink whenever the ID is covered.
+  const plain = new Uint8Array(42 * 15).fill(3);
+  const pink = new Uint8Array(42 * 15).fill(2);
+  const wall = new Tiles(42, 15, {
+    size: 0.66,
+    top: FLOOR + 15 * 0.66,
+    seed: 9000,
+    z: -2.3,
+    frames: [
+      { at: -1, span: 1, cells: plain, order: around },
+      { at: 1.4, span: 0.52, cells: pink, order: around },
+      { at: 2.12, span: 0.6, cells: plain, order: across },
+      { at: 4.36, span: 0.55, cells: pink, order: around },
+    ],
+  });
+  wall.mesh.castShadow = false;
 
   const metal = new MeshStandardMaterial({
     color: "#1d1a17",
@@ -301,15 +425,15 @@ export function createBoard(
     }),
   );
   counter.rotation.x = -Math.PI / 2;
-  counter.position.y = -2.52;
+  counter.position.y = FLOOR;
   for (const item of [back, foot]) item.castShadow = item.receiveShadow = true;
   counter.receiveShadow = true;
-  scene.add(code.mesh, label.mesh, back, foot, counter);
+  scene.add(code.mesh, label.mesh, wall.mesh, back, foot, counter);
 
   const key = new DirectionalLight("#fff1dc", 3.1);
   key.position.set(-5.5, 5.2, 5);
   key.castShadow = true;
-  key.shadow.mapSize.set(2048, 2048);
+  key.shadow.mapSize.set(1536, 1536);
   Object.assign(key.shadow.camera, {
     left: -4,
     right: 4,
@@ -330,6 +454,11 @@ export function createBoard(
     to = new Vector3(),
     a = new Vector3();
   const pointer = { x: 0, y: 0, tx: 0, ty: 0 };
+  const touch: Touch = { x: 9, y: 9, power: 0 };
+  const ray = new Raycaster();
+  const face = new Plane(new Vector3(0, 0, 1), 0);
+  const spot = new Vector3(),
+    screen = new Vector2();
   let position = 0,
     pulse = 1,
     pulseStart = 0;
@@ -338,6 +467,9 @@ export function createBoard(
     ratio = 1;
   let frame = 0,
     visible = true,
+    pointed = false,
+    stale = true,
+    odd = false,
     dead = false;
   let slow = 0,
     previous = 0,
@@ -359,7 +491,10 @@ export function createBoard(
     veil(mix(s.veil, e.veil));
     from
       .sub(to)
-      .multiplyScalar(1 + (mix(s.tall, e.tall) - 1) * portrait + squeeze);
+      .multiplyScalar(
+        (1 + (mix(s.tall, e.tall) - 1) * portrait + squeeze) *
+          (1 + 0.14 * Math.sin(Math.PI * t)),
+      );
     // Tall screens look more squarely at the board, so nothing is cut off.
     from.x *= 1 - 0.45 * portrait;
     from.add(to);
@@ -371,6 +506,8 @@ export function createBoard(
     fog.far = distance + 14;
     camera.position.copy(from);
     camera.lookAt(to);
+    // A slight bank through each move, level again at every stop.
+    camera.rotateZ(Math.sin(Math.PI * t) * (i % 2 ? 0.055 : -0.055));
     const dx = mix(s.shift, e.shift) * (1 - portrait) * width;
     camera.setViewOffset(
       width,
@@ -384,14 +521,36 @@ export function createBoard(
   function draw(now: number) {
     frame = 0;
     if (dead || !visible || document.hidden) return;
-    if (pulse < 1) pulse = Math.min(1, (now - pulseStart) / 1300);
+    if (pulse < 1) pulse = Math.min(1, (now - pulseStart) / 2300);
     pointer.x += (pointer.tx - pointer.x) * 0.07;
     pointer.y += (pointer.ty - pointer.y) * 0.07;
     const moving =
       Math.abs(pointer.tx - pointer.x) + Math.abs(pointer.ty - pointer.y) >
       0.002;
-    const moved = [code.update(position, pulse), label.update(position, pulse)];
-    if (moved.includes(true)) renderer.shadowMap.needsUpdate = true;
+    if (live) {
+      ray.setFromCamera(screen, camera);
+      const hit = pointed && ray.ray.intersectPlane(face, spot);
+      const inside = hit && Math.abs(spot.x) < 2 && Math.abs(spot.y) < 2.3;
+      touch.power += ((inside ? 1 : 0) - touch.power) * 0.1;
+      if (inside) {
+        const ease = touch.power < 0.05 ? 1 : 0.16;
+        touch.x += (spot.x - touch.x) * ease;
+        touch.y += (spot.y - touch.y) * ease;
+      }
+    }
+    const glint = live ? ((now / 5200) % 1) * 2.6 - 0.4 : -9;
+    const moved = [
+      code.update(position, pulse, glint, touch),
+      label.update(position, pulse, glint, touch),
+      wall.update(position, 1, -9, nowhere),
+    ];
+    // Shadows redraw every tile again, so moving ones refresh on every other
+    // frame. The odd one out is invisible at this speed.
+    stale ||= moved[0] || moved[1];
+    if (stale && (odd = !odd)) {
+      renderer.shadowMap.needsUpdate = true;
+      stale = false;
+    }
     place();
     renderer.render(scene, camera);
     // Three sustained slow stretches lower quality one step at a time.
@@ -409,7 +568,7 @@ export function createBoard(
       }
       resize();
     }
-    if (pulse < 1 || moving) request();
+    if (live || pulse < 1 || moving) request();
   }
   function request() {
     if (!frame && !dead) frame = requestAnimationFrame(draw);
@@ -418,7 +577,7 @@ export function createBoard(
     const box = canvas.parentElement!.getBoundingClientRect();
     width = Math.max(1, box.width);
     height = Math.max(1, box.height);
-    ratio = Math.min(devicePixelRatio, [1.75, 1.25, 1][tier]);
+    ratio = Math.min(devicePixelRatio, [1.5, 1.15, 0.85][tier]);
     renderer.setPixelRatio(ratio);
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
@@ -452,6 +611,8 @@ export function createBoard(
       request();
     },
     tilt(x: number, y: number) {
+      pointed = true;
+      screen.set(x, -y);
       pointer.tx = x;
       pointer.ty = y;
       request();

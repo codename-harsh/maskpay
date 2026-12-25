@@ -72,16 +72,16 @@
   inset: 0;
   background: linear-gradient(
     90deg,
-    #0c0b0ae8 12%,
-    #0c0b0a99 38%,
-    #0c0b0a00 56%
+    #0c0b0af5 18%,
+    #0c0b0ad6 40%,
+    #0c0b0a00 64%
   );
   opacity: var(--veil, 1);
 }
 /* Close-ups: the strip runs across the top and the text sits below it. */
-.stop.low {
+.stop.low .stop-pin {
   align-items: flex-end;
-  padding-bottom: 26svh;
+  padding-bottom: 7svh;
 }
 .stop.low .stop-text {
   width: 100%;
@@ -107,17 +107,42 @@
   position: relative;
   margin-top: -100svh;
 }
+/* Extra height is how long a stop holds before the next one arrives. */
 .stop {
-  height: 145svh;
+  height: 165svh;
+}
+.stop:is(:first-child, :last-child) {
+  height: 135svh;
+}
+.film[data-motion="false"] .stop {
+  height: 100svh;
+}
+.stop-pin {
+  position: sticky;
+  top: 0;
+  height: 100svh;
   display: flex;
   align-items: center;
   padding-inline: var(--edge);
 }
-.stop:first-child {
-  height: 100svh;
+.play {
+  position: fixed;
+  right: var(--edge);
+  bottom: 28px;
+  z-index: 11;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 6px 22px 4px;
+  background: var(--tile);
+  color: #14120f;
+  border-radius: 4px;
+  font-weight: 700;
+  text-align: left;
 }
-.stop:last-child {
-  height: 100svh;
+.play:hover {
+  background: #fff;
 }
 .stop-text {
   width: min(44vw, 640px);
@@ -287,15 +312,15 @@
     background: linear-gradient(#0c0b0a00 50%, #0c0b0acc 61%, #0c0b0a 74%);
     opacity: 1;
   }
-  .stop {
+  .stop .stop-pin,
+  .stop.low .stop-pin {
     align-items: flex-end;
     padding-bottom: 5svh;
   }
-  /* The text sits low on a phone, so each stop settles as it reaches the end. */
-  .stop:not(:first-child, :last-child),
-  .stop.low {
-    height: 135svh;
-    padding-bottom: 22svh;
+  .play {
+    inset: 66px var(--edge) auto;
+    font-size: 16px;
+    line-height: 1.25;
   }
   .stop .stop-text,
   .stop.low .stop-text {

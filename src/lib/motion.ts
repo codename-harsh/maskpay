@@ -27,6 +27,13 @@ function subscribe(run: () => void) {
 }
 export const useMotion = () =>
   useSyncExternalStore(subscribe, read, () => true);
+/** True while only the device setting keeps motion off. */
+export const useCalmDevice = () =>
+  useSyncExternalStore(
+    subscribe,
+    () => !read() && !memory,
+    () => false,
+  );
 export function setMotion(on: boolean) {
   memory = on ? "on" : "off";
   try {
