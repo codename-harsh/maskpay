@@ -22,6 +22,7 @@ import {
 } from "@/lib/upi-parser";
 import { passUrl, type ManagedPass } from "@/lib/pass-client";
 import { blocks } from "@/lib/pixels";
+import Claims from "./Claims";
 
 export type Result = { pass: ManagedPass } | { direct: string };
 
@@ -248,6 +249,7 @@ export default function Output({
             : "A use means someone continued to pay. Check your bank app for the money."}
         </p>
       )}
+      {pass && !revoked && <Claims pass={pass} claims={status.claims} />}
       {status.sync === "retrying" && (
         <p role="status">Live status unavailable. Retrying…</p>
       )}
@@ -298,6 +300,8 @@ export default function Output({
                   ? "Replace this QR and restart the timer?"
                   : "Switch this QR off?"}{" "}
                 The old link will stop working.
+                {status.claims.length > 0 &&
+                  " The payment claims listed here will be removed."}
               </p>
               <button disabled={busy} onClick={() => setConfirm(null)}>
                 Cancel

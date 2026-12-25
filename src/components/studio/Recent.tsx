@@ -7,6 +7,7 @@ import { timer, usePassStatus } from "./usePassStatus";
 type Select = (pass: ManagedPass) => void;
 function PassRow({ pass, select }: { pass: ManagedPass; select: Select }) {
   const status = usePassStatus(pass, 15000);
+  const waiting = status.claims.filter((c) => c.state === "waiting").length;
   return (
     <div className="row recent-pass">
       <button onClick={() => select(pass)}>
@@ -37,6 +38,11 @@ function PassRow({ pass, select }: { pass: ManagedPass; select: Select }) {
               ? " · Updating"
               : ""}
         </span>
+        {waiting > 0 && (
+          <span className="to-check">
+            {waiting} payment {waiting === 1 ? "claim" : "claims"} to check
+          </span>
+        )}
       </button>
       <ArrowRight size={17} />
     </div>

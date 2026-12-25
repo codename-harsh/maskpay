@@ -75,6 +75,36 @@
   color: var(--grey);
   font-size: 16px;
 }
+.payment input.utr {
+  padding-inline: 0.12em;
+  font-size: clamp(27px, 8vw, 38px);
+  letter-spacing: 0.1em;
+  font-variant-numeric: tabular-nums;
+}
+.payment .btn + .problem {
+  margin-top: 14px;
+}
+.paid {
+  margin-top: 30px;
+  padding-top: 26px;
+  border-top: 1px solid var(--line);
+}
+.paid-state {
+  font-size: 23px;
+  font-weight: 650;
+  line-height: 1.35;
+}
+.paid-state:not(:empty) {
+  margin-bottom: 16px;
+}
+.paid form .small {
+  margin: 0;
+}
+.paid .link {
+  min-height: 44px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
 .payment .problem {
   color: #ff7ea6;
   font-weight: 600;

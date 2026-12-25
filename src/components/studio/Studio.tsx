@@ -44,6 +44,8 @@ import {
   type Template,
 } from "./Templates";
 import Recent from "./Recent";
+import { utrsKey } from "./Claims";
+import { CLAIM_GRACE } from "@/lib/claims";
 
 type Profile = { alias: string; vpa: string };
 type Panel =
@@ -68,7 +70,7 @@ function recent() {
   return readList<ManagedPass>(historyKey).filter(
     (p) =>
       p &&
-      p.until > Date.now() &&
+      p.until + CLAIM_GRACE > Date.now() &&
       typeof p.id === "string" &&
       typeof p.key === "string" &&
       typeof p.sealed === "string" &&
@@ -139,8 +141,11 @@ export default function Studio() {
     if (!history.length) return;
     const soonest = Math.min(...history.map((p) => p.until));
     const timeout = setTimeout(
-      () => setHistory((list) => list.filter((p) => p.until > Date.now())),
-      Math.max(0, soonest - Date.now() + 100),
+      () =>
+        setHistory((list) =>
+          list.filter((p) => p.until + CLAIM_GRACE > Date.now()),
+        ),
+      Math.max(0, soonest + CLAIM_GRACE - Date.now() + 100),
     );
     return () => clearTimeout(timeout);
   }, [history]);
@@ -310,7 +315,7 @@ export default function Studio() {
           failed +
             " active passes could not be switched off. Nothing was erased.",
         );
-      for (const key of [historyKey, profilesKey, templatesKey])
+      for (const key of [historyKey, profilesKey, templatesKey, utrsKey])
         localStorage.removeItem(key);
       setHistory([]);
       setProfiles([]);
@@ -728,10 +733,10 @@ export default function Studio() {
           ) : panel === "Privacy" ? (
             <>
               <p>
-                This switches off {history.length || "any"} active{" "}
+                This switches off {history.length || "any"} recent{" "}
                 {history.length === 1 ? "pass" : "passes"} made here, then
-                deletes your saved passes, profiles and templates from this
-                browser. You can’t undo it.
+                deletes your saved passes, profiles, templates and confirmed
+                UTRs from this browser. You can’t undo it.
               </p>
               <button
                 className="btn"

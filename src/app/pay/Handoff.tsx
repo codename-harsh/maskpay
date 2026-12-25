@@ -9,8 +9,28 @@ import {
   usePass as spendPass,
   type OpenPass,
 } from "@/lib/pass-client";
-import { token } from "@/lib/seal";
+import { fromHash, token } from "@/lib/seal";
 import { rupees } from "@/lib/upi-parser";
+import { CLAIM_GRACE } from "@/lib/claims";
+import Paid from "./Paid";
+
+// Phones often drop this tab while the UPI app is open. Keep the receipt for
+// this tab only, so coming back can continue. The UPI ID is not stored.
+const saved = (id: string) => "maskpay_handoff_" + id;
+type Saved = { receipt: string; pass: OpenPass };
+function restore(): Saved | null {
+  const link = fromHash(location.hash);
+  if (!link) return null;
+  try {
+    const item: Saved = JSON.parse(sessionStorage.getItem(saved(link.id))!);
+    const fresh =
+      item?.pass.link.key === link.key &&
+      item.pass.until + CLAIM_GRACE > Date.now();
+    return fresh ? item : null;
+  } catch {
+    return null;
+  }
+}
 
 const words = {
   en: {
@@ -56,6 +76,9 @@ export default function Handoff() {
   const [closed, setClosed] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  // The receipt once it has spent a use. It then allows one payment claim.
+  const [used, setUsed] = useState("");
+  const [late, setLate] = useState(false);
   // One receipt per visit. A retry after a lost reply does not spend a use.
   const receipt = useRef("");
   const t = words[lang];
@@ -70,6 +93,14 @@ export default function Handoff() {
       setPin("");
       setClosed("");
       setError("");
+      setLate(false);
+      const back = restore();
+      setUsed(back?.receipt ?? "");
+      if (back) {
+        receipt.current = back.receipt;
+        setPass(back.pass);
+        return;
+      }
       try {
         const next = await openPass(location.hash);
         if (mine === turn) setPass(next);
@@ -91,29 +122,43 @@ export default function Handoff() {
   useEffect(() => {
     if (!pass) return;
     const timer = setTimeout(
-      () => setClosed(t.expired),
+      () => (used ? setLate(true) : setClosed(t.expired)),
       Math.max(0, pass.until - Date.now()),
     );
     return () => clearTimeout(timer);
-  }, [pass, t.expired]);
+  }, [pass, used, t.expired]);
 
-  async function proceed(event: FormEvent) {
-    event.preventDefault();
+  async function proceed(event?: FormEvent) {
+    event?.preventDefault();
     if (busy || !pass) return;
     setBusy(true);
     setError("");
     try {
       const next = await spendPass(pass, receipt.current, pin);
       setUri(next);
+      setUsed(receipt.current);
+      try {
+        const item: Saved = { receipt: receipt.current, pass };
+        sessionStorage.setItem(saved(pass.link.id), JSON.stringify(item));
+      } catch {}
       if (/Android|iPhone|iPad/i.test(navigator.userAgent))
         location.href = next;
     } catch (reason) {
-      if (reason instanceof ApiError && [404, 410, 423].includes(reason.status))
+      if (
+        !used &&
+        reason instanceof ApiError &&
+        [404, 410, 423].includes(reason.status)
+      )
         setClosed(reason.message);
       else setError(message(reason));
     } finally {
       setBusy(false);
     }
+  }
+
+  function again() {
+    sessionStorage.removeItem(saved(pass!.link.id));
+    location.reload();
   }
 
   return (
@@ -142,20 +187,46 @@ export default function Handoff() {
             <span aria-hidden />
             {pass.masked.slice(pass.masked.indexOf("@"))}
           </p>
-          {uri ? (
+          {used ? (
             <>
-              <a className="btn big" href={uri}>
-                {t.open} <ArrowUpRight aria-hidden />
-              </a>
-              <QRCodeSVG
-                size={220}
-                value={uri}
-                marginSize={4}
-                bgColor="#efe6d5"
-                fgColor="#14120f"
-                title="Direct payment QR"
+              {late ? (
+                <p className="small">{t.expired}</p>
+              ) : uri ? (
+                <>
+                  <a className="btn big" href={uri}>
+                    {t.open} <ArrowUpRight aria-hidden />
+                  </a>
+                  <QRCodeSVG
+                    size={220}
+                    value={uri}
+                    marginSize={4}
+                    bgColor="#efe6d5"
+                    fgColor="#14120f"
+                    title="Direct payment QR"
+                  />
+                  <p className="small">{t.scan}</p>
+                </>
+              ) : (
+                <button
+                  className="btn big"
+                  disabled={busy}
+                  onClick={() => proceed()}
+                >
+                  {busy ? t.busy : t.open} <ArrowUpRight aria-hidden />
+                </button>
+              )}
+              {error && (
+                <p role="alert" className="problem">
+                  {error}
+                </p>
+              )}
+              <Paid
+                key={used}
+                link={pass.link}
+                receipt={used}
+                lang={lang}
+                again={again}
               />
-              <p className="small">{t.scan}</p>
             </>
           ) : (
             <form onSubmit={proceed}>

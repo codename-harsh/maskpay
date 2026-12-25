@@ -394,6 +394,62 @@
   font-size: 26px;
   letter-spacing: 0.12em;
 }
+.claims {
+  margin-block: 18px;
+  padding: 18px 18px 6px;
+  background: var(--raised);
+  border-radius: 4px;
+}
+.claims h3 {
+  font-size: 23px;
+}
+.claims > p {
+  color: var(--grey);
+  font-size: 16px;
+}
+.claims ul {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.claims li {
+  padding-block: 14px 8px;
+  border-top: 1px solid var(--line);
+}
+.claims li > div:first-child {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 2px 14px;
+}
+.claims .utr {
+  font-size: 23px;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+}
+.claims li span {
+  color: var(--grey);
+  font-size: 16px;
+}
+.claims .repeat {
+  color: #ff7ea6;
+  font-weight: 600;
+}
+.decide {
+  display: flex;
+  gap: 24px;
+}
+.decide button {
+  min-height: 44px;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.recent-pass .to-check {
+  color: #ff7ea6;
+  font-weight: 650;
+}
 .output-buttons {
   display: grid;
   grid-template-columns: 1fr 1fr;

@@ -92,8 +92,14 @@ test("upload, download, rotate and revoke across browser sessions", async ({
   expect(sent.filter((r) => r.includes(key) || r.includes("demo@"))).toEqual(
     [],
   );
+  // The payer's own tab can still finish. Anyone else finds the pass spent.
   await payer.reload();
-  await expect(payer.getByText(/reached its use limit/)).toBeVisible();
+  await expect(payer.getByRole("button", { name: "I’ve paid" })).toBeVisible();
+  await expect(payer.locator("body")).not.toContainText("demo@bank");
+  const other = await browser.newPage();
+  await other.goto(link!);
+  await expect(other.getByText(/reached its use limit/)).toBeVisible();
+  await other.close();
   await page.reload();
   await page.getByRole("button", { name: /Recent passes/ }).click();
   await page.getByRole("button", { name: /River Cafe/ }).click();
@@ -188,6 +194,8 @@ test("a code guards the UPI ID, wrong tries lock the pass", async ({
   await expect(
     payer.getByRole("link", { name: "Open UPI app" }),
   ).toHaveAttribute("href", /9876543210%40bank/);
+  // A new tab is a new visit.
+  await payer.evaluate(() => sessionStorage.clear());
   await payer.reload();
   for (const left of ["3 tries", "2 tries", "1 try"]) {
     await code.fill(wrong);

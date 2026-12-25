@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import type { Claim } from "@/lib/claims";
 import type { ManagedPass } from "@/lib/pass-client";
 import { proof } from "@/lib/seal";
 
@@ -20,6 +21,7 @@ type Snapshot = {
   expires: number;
   serverTime: number;
   locked?: boolean;
+  claims?: Claim[];
 };
 
 // Callers key each preview by token. A replacement gets a fresh clock and count.
@@ -33,6 +35,7 @@ export function usePassStatus(pass: ManagedPass | null, interval = 6000) {
     sync: "checking" as "checking" | "live" | "retrying" | "closed",
     closed: "",
     locked: false,
+    claims: [] as Claim[],
   }));
   useEffect(() => {
     if (!pass) return;
@@ -111,8 +114,8 @@ export function usePassStatus(pass: ManagedPass | null, interval = 6000) {
           sync: "live",
           closed: "",
           locked: !!data.locked,
+          claims: data.claims ?? [],
         });
-        if (data.limit && data.uses >= data.limit) stop();
       } catch {
         if (disposed) return;
         failures++;

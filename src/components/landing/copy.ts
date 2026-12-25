@@ -100,8 +100,12 @@ export const copy: Record<Lang, Copy> = {
           "No. It only prepares the request. The payment happens in the UPI app, and only your bank can confirm that money arrived. MaskPay never asks for your PIN.",
         ],
         [
+          "How do I know someone paid?",
+          "The payer can tap I’ve paid and send you the 12-digit UTR from their UPI app. It shows up in the studio. Find it in your bank or UPI app, then mark it received. A UTR on its own is not proof.",
+        ],
+        [
           "What stays on my phone or laptop?",
-          "Recent passes, saved profiles and templates stay in this browser. Anyone who can use the browser can see them. The studio has one button that switches off your passes and erases everything.",
+          "Recent passes, confirmed UTRs, saved profiles and templates stay in this browser. Anyone who can use the browser can see them. The studio has one button that switches off your passes and erases everything.",
         ],
       ],
     },
@@ -188,8 +192,12 @@ export const copy: Record<Lang, Copy> = {
           "नहीं। यह सिर्फ़ अनुरोध तैयार करता है। भुगतान UPI ऐप में होता है और पैसे आने की पुष्टि सिर्फ़ आपका बैंक करता है। MaskPay कभी PIN नहीं माँगता।",
         ],
         [
+          "मुझे कैसे पता चलेगा कि पैसे आ गए?",
+          "पैसे भेजने वाला अपने UPI ऐप से 12 अंकों का UTR आपको भेज सकता है। वह स्टूडियो में दिखता है। उसे अपने बैंक या UPI ऐप में मिलाएँ, फिर पुष्टि करें। सिर्फ़ UTR सबूत नहीं है।",
+        ],
+        [
           "मेरे फ़ोन या लैपटॉप पर क्या रहता है?",
-          "हाल के पास, प्रोफ़ाइल और टेम्पलेट इसी ब्राउज़र में रहते हैं। स्टूडियो के एक बटन से सारे पास बंद होकर सब कुछ मिट जाता है।",
+          "हाल के पास, पक्के किए गए UTR, प्रोफ़ाइल और टेम्पलेट इसी ब्राउज़र में रहते हैं। स्टूडियो के एक बटन से सारे पास बंद होकर सब कुछ मिट जाता है।",
         ],
       ],
     },
