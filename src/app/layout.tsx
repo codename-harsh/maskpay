@@ -1,35 +1,36 @@
 import type { Metadata, Viewport } from "next";
-import "@fontsource-variable/dm-sans";
-
+import "@fontsource-variable/anek-latin/wdth.css";
+import "@fontsource-variable/anek-devanagari/wght.css";
 import "./globals.css";
-import { PointerEffects } from "@/components/PointerEffects";
+import Wipe from "@/components/Wipe";
 
-export const viewport: Viewport = { themeColor: "#09090b" };
+export const viewport: Viewport = { themeColor: "#0c0b0a" };
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://maskpay-umber.vercel.app"),
   applicationName: "MaskPay",
   appleWebApp: { title: "MaskPay", statusBarStyle: "black" },
   title: {
-    default: "MaskPay — Private UPI QR passes",
+    default: "MaskPay — A UPI QR you can switch off",
     template: "%s | MaskPay",
   },
   description:
-    "Create an expiring pass from a UPI QR or ID, split a bill and revoke links on your terms.",
+    "Share a UPI QR that hides your ID, expires on time and stops when you say so. No sign-up.",
   authors: [
     { name: "Harshvardhan Singh", url: "https://github.com/codename-harsh" },
   ],
   openGraph: {
-    title: "MaskPay — Private UPI QR passes",
-    description: "Mask your UPI QR and set limits on sharing.",
+    title: "MaskPay — A UPI QR you can switch off",
+    description:
+      "It hides your UPI ID, expires on time and stops when you say so.",
     siteName: "MaskPay",
     type: "website",
     images: [
       {
         url: "/maskpay.jpg",
-        width: 1366,
-        height: 768,
-        alt: "MaskPay with a masked QR pass over the city skyline",
+        width: 1200,
+        height: 630,
+        alt: "A tiled QR board with its UPI ID covered in pink",
       },
     ],
   },
@@ -44,11 +45,11 @@ export default function RootLayout({
   return (
     <html lang="en" data-scroll-behavior="smooth">
       <head>
-        <link rel="mask-icon" href="/mask-icon.svg" color="#ff4d00" />
+        <link rel="mask-icon" href="/mask-icon.svg" color="#ff2f73" />
       </head>
       <body>
         {children}
-        <PointerEffects />
+        <Wipe />
       </body>
     </html>
   );
