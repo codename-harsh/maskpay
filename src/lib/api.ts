@@ -1,3 +1,4 @@
+import { limit, redis } from "./limiter";
 import { RequestError } from "./passes";
 
 const traffic = new Map<string, { until: number; count: number }>();
@@ -9,17 +10,44 @@ const allowance: Record<string, number> = {
   status: 200,
   use: 40,
 };
-// A small per-instance burst guard. Durable quotas belong at the edge.
-function throttle(request: Request, action: string) {
-  const source =
-    action + "/" + (request.headers.get("x-vercel-forwarded-for") || "local");
+const WINDOW = 60000;
+// Open pages poll these. Counting them in the shared store would use up its
+// quota, and they never write, so the guard on each instance is enough.
+const polled = ["events", "status"];
+
+/** Null until a store is connected. The guard on each instance still works. */
+function sharedCounter() {
+  const url = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;
+  const token =
+    process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
+  const secret = process.env.ENCRYPTION_MASTER_KEY?.trim();
+  return url && token && secret ? { store: redis(url, token), secret } : null;
+}
+const refuse = (seconds: number) =>
+  new RequestError("Too many requests. Try again in a minute.", 429, seconds);
+
+// First a free check in this process, then the count all instances share.
+async function throttle(request: Request, action: string) {
+  const address = request.headers.get("x-vercel-forwarded-for") || "local";
+  const source = action + "/" + address;
+  const max = allowance[action] ?? 60;
   const current = traffic.get(source);
   const now = Date.now();
   if (!current || current.until <= now) {
     if (traffic.size >= 5000) traffic.clear();
-    traffic.set(source, { until: now + 60000, count: 1 });
-  } else if (++current.count > (allowance[action] ?? 60))
-    throw new RequestError("Too many requests. Try again in a minute.", 429);
+    traffic.set(source, { until: now + WINDOW, count: 1 });
+  } else if (++current.count > max)
+    throw refuse(Math.ceil((current.until - now) / 1000));
+
+  const shared = polled.includes(action) ? null : sharedCounter();
+  if (!shared) return;
+  const { allowed, retryAfter } = await limit(shared.store, shared.secret, {
+    action,
+    address,
+    max,
+    windowMs: WINDOW,
+  });
+  if (!allowed) throw refuse(retryAfter);
 }
 
 export async function jsonBody(
@@ -57,13 +85,18 @@ export async function handle(
   try {
     if (request.headers.get("sec-fetch-site") === "cross-site")
       throw new RequestError("Open the pass on MaskPay.", 403);
-    throttle(request, action);
+    await throttle(request, action);
     return Response.json(await run(), { headers });
   } catch (error) {
     if (error instanceof RequestError)
       return Response.json(
         { error: error.message },
-        { status: error.status, headers },
+        {
+          status: error.status,
+          headers: error.retryAfter
+            ? { ...headers, "Retry-After": String(error.retryAfter) }
+            : headers,
+        },
       );
     console.error(
       "Pass service unavailable",

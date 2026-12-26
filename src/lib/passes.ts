@@ -8,6 +8,8 @@ export class RequestError extends Error {
   constructor(
     message: string,
     public status = 400,
+    /** Seconds, for the Retry-After header. */
+    public retryAfter = 0,
   ) {
     super(message);
   }

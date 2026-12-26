@@ -21,6 +21,13 @@
 - **Rejected:** only limiting by IP. It is per server instance and easy to spread out.
 - **Cost:** someone with the link can lock it on purpose. The creator can replace the pass.
 
+## Share request limits through Redis, and fail open
+
+- **Context:** each server instance counted requests alone, so more instances meant a higher limit.
+- **Choice:** a fixed one-minute window per address and action in Redis. One script adds and sets the expiry together. The address is stored as a keyed hash. See `src/lib/limiter.ts`.
+- **Rejected:** Vercel Firewall, which gives a free project one rule and counts each region separately. Counting in Blob, which has no atomic add and needs retries under load.
+- **Cost:** one more service and a network call on each counted request. If Redis is down, only the limit on each instance is left. A fixed window lets through up to twice the limit around its edge.
+
 ## A UTR is a claim, not proof
 
 - **Context:** receivers want to match a payment to a pass, but a 12-digit number is easy to invent.

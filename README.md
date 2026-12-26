@@ -97,7 +97,9 @@ The Vercel project `maskpay` tracks [`main`](https://github.com/codename-harsh/m
 
 Connect a **private** Vercel Blob store and configure `BLOB_READ_WRITE_TOKEN` and a random server-only `ENCRYPTION_MASTER_KEY` in the same environment. Generate a key with `openssl rand -hex 32`. Changing the key makes outstanding records unreadable. Keep the same key across deployments that share storage. Vercel deployments fail closed when storage is missing.
 
-The current burst guard operates per server instance. Before opening a large campaign, configure distributed rate limits at the edge, monitor storage quotas and test the UPI handoff with your target mobile apps. Never log request bodies, owner keys or complete pass links in analytics.
+Each server instance limits requests per address and action. To share those counts between instances, connect an Upstash Redis database and set `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`. The names `KV_REST_API_URL` and `KV_REST_API_TOKEN` also work. Without them, only the limit on each instance applies. Status polling is never counted in Redis. If Redis fails or takes longer than 400 ms, requests are let through.
+
+Before opening a large campaign, monitor storage quotas and test the UPI handoff with your target mobile apps. Never log request bodies, owner keys or complete pass links in analytics.
 
 ### API
 
