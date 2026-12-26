@@ -38,7 +38,12 @@ export async function read(id: string) {
       ? { data: open(id, entry.value) as RecordData, etag: entry.etag }
       : null;
   }
-  const result = await get(name, { access: "private", useCache: false });
+  const result = await get(name, {
+    access: "private",
+    useCache: false,
+    // A compressed reply has a weak ETag, which no conditional write matches.
+    headers: { "accept-encoding": "identity" },
+  });
   if (!result || result.statusCode !== 200) return null;
   return {
     data: open(id, await new Response(result.stream).text()) as RecordData,
