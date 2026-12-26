@@ -3,7 +3,6 @@ import { ArrowDown, ArrowRight, Plus } from "lucide-react";
 import { Footer } from "@/components/Brand";
 import Header from "./Header";
 import Film from "./Film";
-import Play from "./Play";
 import { codes } from "./codes";
 import { copy, type Lang } from "./copy";
 import "./landing.css";
@@ -13,7 +12,6 @@ export default function Landing({ lang }: { lang: Lang }) {
   return (
     <div lang={lang} className="landing">
       <Header lang={lang} />
-      <Play label={t.play} />
       <main>
         <Film codes={codes}>
           {t.stops.map((stop, i) => {

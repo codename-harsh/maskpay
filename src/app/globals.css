@@ -9,7 +9,7 @@
   --tile: #efe6d5;
   --grey: #a69e92;
   --line: #332f2a;
-  --pink: #ff2f73;
+  --glaze: #2b55f5;
   --edge: clamp(20px, 5vw, 80px);
   color: var(--ivory);
   background: var(--ground);
@@ -75,7 +75,7 @@ a {
   text-decoration-thickness: 1px;
 }
 :focus-visible {
-  outline: 3px solid var(--pink);
+  outline: 3px solid var(--glaze);
   outline-offset: 3px;
 }
 svg.lucide {
@@ -98,7 +98,7 @@ svg.lucide {
 }
 .mark {
   width: 30px;
-  color: var(--pink);
+  color: var(--glaze);
 }
 .btn {
   display: inline-flex;
@@ -108,8 +108,8 @@ svg.lucide {
   min-height: 48px;
   padding: 4px 20px 2px;
   border-radius: 4px;
-  background: var(--pink);
-  color: #14060b;
+  background: var(--glaze);
+  color: #fff8ea;
   font-weight: 700;
   text-decoration: none;
   transition:
@@ -117,7 +117,7 @@ svg.lucide {
     transform 0.15s;
 }
 .btn:hover:not(:disabled) {
-  background: #ff5b90;
+  background: #1f45dc;
 }
 .btn:active:not(:disabled) {
   transform: translateY(1px);
@@ -153,7 +153,7 @@ svg.lucide {
 }
 .wordmark .cover-on,
 .wordmark .cover-off {
-  fill: var(--pink);
+  fill: var(--glaze);
   transition: fill 0.12s;
 }
 .wordmark:hover .cover-on {

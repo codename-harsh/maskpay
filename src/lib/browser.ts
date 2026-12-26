@@ -130,7 +130,7 @@ export async function poster(
     1262,
     560,
   );
-  ctx.fillStyle = "#ff2f73";
+  ctx.fillStyle = "#2b55f5";
   ctx.save();
   ctx.translate(690, 1176);
   ctx.scale(1.25, 1.25);

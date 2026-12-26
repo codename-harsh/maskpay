@@ -30,7 +30,7 @@ export const metadata: Metadata = {
         url: "/maskpay.jpg",
         width: 1200,
         height: 630,
-        alt: "A tiled QR board with its UPI ID covered in pink",
+        alt: "A tiled QR board with its UPI ID covered in blue",
       },
     ],
   },
@@ -45,7 +45,7 @@ export default function RootLayout({
   return (
     <html lang="en" data-scroll-behavior="smooth">
       <head>
-        <link rel="mask-icon" href="/mask-icon.svg" color="#ff2f73" />
+        <link rel="mask-icon" href="/mask-icon.svg" color="#2b55f5" />
       </head>
       <body>
         {children}

@@ -32,7 +32,7 @@
   gap: 9px;
   min-height: 44px;
 }
-/* A single board tile: pink while things move, dark when they do not. */
+/* A single board tile: blue while things move, dark when they do not. */
 .motion i {
   width: 14px;
   height: 14px;
@@ -44,7 +44,7 @@
     background 0.25s;
 }
 .motion[aria-pressed="true"] i {
-  background: var(--pink);
+  background: var(--glaze);
   transform: rotateX(180deg);
 }
 .stage {
@@ -62,6 +62,18 @@
 }
 .stage canvas {
   opacity: 0;
+  transition: opacity 0.5s;
+}
+/* Lens falloff, above the scene and below the text. */
+.stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse at 58% 45%,
+    #0c0b0a00 45%,
+    #0c0b0ab8 105%
+  );
 }
 .film[data-ready] canvas {
   opacity: 1;
@@ -123,26 +135,6 @@
   display: flex;
   align-items: center;
   padding-inline: var(--edge);
-}
-/* On the first screen only, so it never covers a later stop's text. */
-.play {
-  position: absolute;
-  right: var(--edge);
-  top: calc(100svh - 84px);
-  z-index: 11;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 56px;
-  padding: 6px 22px 4px;
-  background: var(--tile);
-  color: #14120f;
-  border-radius: 4px;
-  font-weight: 700;
-  text-align: left;
-}
-.play:hover {
-  background: #fff;
 }
 .stop-text {
   width: min(44vw, 640px);
@@ -221,8 +213,8 @@
   line-height: 1.2;
 }
 .cover {
-  background: var(--pink);
-  color: #14060b;
+  background: var(--glaze);
+  color: #fff8ea;
   font-weight: 600;
   padding: 3px 8px 0;
   box-decoration-break: clone;
@@ -316,11 +308,6 @@
   .stop.low .stop-pin {
     align-items: flex-end;
     padding-bottom: 5svh;
-  }
-  .play {
-    inset: 66px var(--edge) auto;
-    font-size: 16px;
-    line-height: 1.25;
   }
   .stop .stop-text,
   .stop.low .stop-text {

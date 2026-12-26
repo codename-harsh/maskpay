@@ -11,18 +11,17 @@ export default function Wipe() {
   useEffect(() => {
     if (previous.current === path) return;
     previous.current = path;
-    let still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let still = false;
     try {
-      const choice = localStorage.getItem("maskpay_motion");
-      if (choice) still = choice === "off";
+      still = localStorage.getItem("maskpay_motion") === "off";
     } catch {
-      /* Keep the device setting. */
+      /* No storage, no saved choice. */
     }
     if (still) return;
     Array.from(row.current!.children).forEach((tile, i) =>
       tile.animate(
         [
-          { transform: "scaleY(1)", background: "#ff2f73" },
+          { transform: "scaleY(1)", background: "#2b55f5" },
           { transform: "scaleY(1)", background: "#efe6d5", offset: 0.35 },
           { transform: "scaleY(0)", background: "#efe6d5" },
         ],

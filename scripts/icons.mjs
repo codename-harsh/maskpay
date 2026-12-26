@@ -6,8 +6,8 @@ import mark from "../src/lib/mark.json" with { type: "json" };
 function artwork({ rounded = true, maskable = false, monochrome = false } = {}) {
   const scale = maskable ? 0.77 : 1;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 54 54" width="54" height="54">${monochrome ? "" : `
-  <rect width="54" height="54" rx="${rounded ? 12 : 0}" fill="#ff2f73"/>`}
-  <path transform="translate(27 27) scale(${scale}) translate(-22 -15)" fill="${monochrome ? "black" : "#0c0b0a"}" fill-rule="evenodd" d="${mark.path}"/>
+  <rect width="54" height="54" rx="${rounded ? 12 : 0}" fill="#2b55f5"/>`}
+  <path transform="translate(27 27) scale(${scale}) translate(-22 -15)" fill="${monochrome ? "black" : "#fff8ea"}" fill-rule="evenodd" d="${mark.path}"/>
 </svg>\n`;
 }
 

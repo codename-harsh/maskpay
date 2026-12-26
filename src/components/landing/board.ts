@@ -1,9 +1,13 @@
 import {
   ACESFilmicToneMapping,
+  BufferAttribute,
+  BufferGeometry,
   Color,
   DirectionalLight,
   Fog,
+  Group,
   InstancedMesh,
+  Material,
   Mesh,
   MeshLambertMaterial,
   MeshStandardMaterial,
@@ -13,6 +17,8 @@ import {
   Plane,
   PlaneGeometry,
   PMREMGenerator,
+  Points,
+  PointsMaterial,
   Raycaster,
   Scene,
   SpotLight,
@@ -31,7 +37,7 @@ const QR = 33,
 const COLUMNS = 73,
   ROWS = 11;
 const UNIT = 0.1;
-const palette = ["#1c1815", "#efe6d5", "#ff2f73", "#2b2520"].map(
+const palette = ["#1c1815", "#efe6d5", "#1d43f2", "#2b2520"].map(
   (c) => new Color(c),
 );
 
@@ -79,6 +85,10 @@ type Stop = {
   rise: number;
   shift: number;
   veil: number;
+  /** Lens angle. The distance follows it, so the framing stays the same. */
+  fov: number;
+  /** Where the main light stands. Shadows travel as it moves between stops. */
+  sun: number;
 };
 const stops: Stop[] = [
   {
@@ -88,6 +98,8 @@ const stops: Stop[] = [
     rise: 0,
     shift: 0.215,
     veil: 1,
+    fov: 31,
+    sun: -5.5,
   },
   {
     from: [-1.7, -1.2, 4.7],
@@ -96,6 +108,8 @@ const stops: Stop[] = [
     rise: 1.3,
     shift: 0,
     veil: 0,
+    fov: 54,
+    sun: 3.2,
   },
   {
     from: [3.0, 0.2, 7.2],
@@ -104,6 +118,8 @@ const stops: Stop[] = [
     rise: 0,
     shift: 0.215,
     veil: 1,
+    fov: 38,
+    sun: -5.8,
   },
   {
     from: [1.5, -1.5, 4.5],
@@ -112,6 +128,8 @@ const stops: Stop[] = [
     rise: 1.3,
     shift: 0,
     veil: 0,
+    fov: 56,
+    sun: 4.2,
   },
   {
     from: [-2.5, 0.1, 8.4],
@@ -120,6 +138,8 @@ const stops: Stop[] = [
     rise: 0,
     shift: 0.215,
     veil: 1,
+    fov: 44,
+    sun: -4.5,
   },
   {
     from: [0, 0.2, 9.5],
@@ -128,11 +148,17 @@ const stops: Stop[] = [
     rise: 0,
     shift: 0.22,
     veil: 1,
+    fov: 25,
+    sun: -4,
   },
 ];
 export const lastStop = stops.length - 1;
 
 const FLOOR = -2.52;
+// Stops were framed with a 34 degree lens.
+const LENS = Math.tan((34 * Math.PI) / 360);
+const KEY = 3.3,
+  AMBIENT = 0.14;
 type Touch = { x: number; y: number; power: number };
 type Options = {
   frames: Frame[];
@@ -377,7 +403,7 @@ export function createBoard(
   const room = new RoomEnvironment();
   const environment = pmrem.fromScene(room, 0.04);
   scene.environment = environment.texture;
-  scene.environmentIntensity = 0.14;
+  scene.environmentIntensity = AMBIENT;
   room.dispose();
   pmrem.dispose();
 
@@ -434,9 +460,9 @@ export function createBoard(
       { at: 4.4, span: 0.4, cells: strip("MAKE YOURS"), order: across },
     ],
   });
-  // Large tiles on the shop wall. They turn pink whenever the ID is covered.
+  // Large tiles on the shop wall. They turn blue whenever the ID is covered.
   const plain = new Uint8Array(42 * 15).fill(3);
-  const pink = new Uint8Array(42 * 15).fill(2);
+  const glazed = new Uint8Array(42 * 15).fill(2);
   const wall = new Tiles(42, 15, {
     size: 0.66,
     top: FLOOR + 15 * 0.66,
@@ -444,12 +470,14 @@ export function createBoard(
     z: -2.3,
     frames: [
       { at: -1, span: 1, cells: plain, order: around },
-      { at: 1.4, span: 0.52, cells: pink, order: around },
+      { at: 1.4, span: 0.52, cells: glazed, order: around },
       { at: 2.12, span: 0.6, cells: plain, order: across },
-      { at: 4.36, span: 0.55, cells: pink, order: around },
+      { at: 4.36, span: 0.55, cells: glazed, order: around },
     ],
   });
   wall.mesh.castShadow = false;
+
+  for (const tiles of [code, label, wall]) tiles.update(0, 1, -9, nowhere);
 
   const metal = new MeshStandardMaterial({
     color: "#1d1a17",
@@ -463,24 +491,73 @@ export function createBoard(
   back.position.set(0, qrTop - 2.19, -0.14);
   const foot = new Mesh(new RoundedBoxGeometry(4.3, 0.2, 1.5, 3, 0.06), metal);
   foot.position.set(0, -2.42, -0.1);
-  const counter = new Mesh(
-    new PlaneGeometry(60, 40),
-    new MeshStandardMaterial({
-      color: "#171411",
-      roughness: 0.5,
-      metalness: 0.2,
-    }),
-  );
+  const counterTop = new MeshStandardMaterial({
+    color: "#171411",
+    roughness: 0.42,
+    metalness: 0.2,
+  });
+  const counter = new Mesh(new PlaneGeometry(60, 40), counterTop);
   counter.rotation.x = -Math.PI / 2;
   counter.position.y = FLOOR;
   for (const item of [back, foot]) item.castShadow = item.receiveShadow = true;
   counter.receiveShadow = true;
   scene.add(code.mesh, label.mesh, wall.mesh, back, foot, counter);
 
-  const key = new DirectionalLight("#fff1dc", 3.1);
+  // A polished counter: the scene again, upside down, under a clear surface.
+  // Only for larger screens, because it draws every tile a second time.
+  const small = Math.min(innerWidth, innerHeight) < 600;
+  const mirror = new Group();
+  const polish = (on: boolean) => {
+    mirror.visible = on;
+    counterTop.opacity = on ? 0.9 : 1;
+    counterTop.transparent = on;
+    counterTop.needsUpdate = true;
+  };
+  if (!small) {
+    for (const { mesh } of [code, label, wall]) {
+      const twin = new InstancedMesh(mesh.geometry, mesh.material, mesh.count);
+      twin.instanceMatrix = mesh.instanceMatrix;
+      twin.instanceColor = mesh.instanceColor;
+      twin.frustumCulled = false;
+      mirror.add(twin);
+    }
+    for (const item of [back, foot]) {
+      const twin = new Mesh(item.geometry, item.material);
+      twin.position.copy(item.position);
+      mirror.add(twin);
+    }
+    mirror.scale.y = -1;
+    mirror.position.y = 2 * FLOOR;
+    scene.add(mirror);
+  }
+  polish(!small);
+
+  // Dust in the light, cut from the same squares as everything else.
+  const specks = new Float32Array(small ? 240 : 660);
+  for (let i = 0; i < specks.length; i += 3) {
+    specks[i] = (noise(i) - 0.5) * 11;
+    specks[i + 1] = noise(i + 1) * 6 + FLOOR;
+    specks[i + 2] = noise(i + 2) * 6 - 1.4;
+  }
+  const dust = new Points(
+    new BufferGeometry().setAttribute(
+      "position",
+      new BufferAttribute(specks, 3),
+    ),
+    new PointsMaterial({
+      color: "#ffe2bd",
+      size: 0.022,
+      transparent: true,
+      opacity: 0.5,
+      depthWrite: false,
+    }),
+  );
+  dust.visible = live;
+  scene.add(dust);
+
+  const key = new DirectionalLight("#fff1dc", KEY);
   key.position.set(-5.5, 5.2, 5);
   key.castShadow = true;
-  const small = Math.min(innerWidth, innerHeight) < 600;
   key.shadow.mapSize.setScalar(small ? 1024 : 1536);
   Object.assign(key.shadow.camera, {
     left: -4,
@@ -524,6 +601,29 @@ export function createBoard(
     previous = 0,
     tier = 0;
 
+  /**
+   * Switching off is also a light cue. The main light stutters and dies, one
+   * lamp stays on the fallen tiles, and the last board brings the light back.
+   */
+  function light(t: number, s: Stop, e: Stop) {
+    const off =
+      smooth((position - 3.2) / 0.42) * (1 - smooth((position - 4.3) / 0.45));
+    const failing = position > 3.2 && position < 3.62;
+    const stutter =
+      failing && noise(Math.floor(position * 46)) > 0.55 ? 0.3 : 1;
+    const power = (1 - 0.9 * off) * stutter;
+    key.intensity = KEY * power;
+    scene.environmentIntensity = AMBIENT * (0.35 + 0.65 * power);
+    const sun = s.sun + (e.sun - s.sun) * t;
+    if (Math.abs(key.position.x - sun) > 0.02) {
+      key.position.x = sun;
+      stale = true;
+    }
+    // The rim lamp swings over to become the one above the pile.
+    rim.position.set(5.5 - 4.6 * off, 3.6 + 0.6 * off, -4.5 + 7.6 * off);
+    rim.target.position.set(0, -2.4 * off, 1.3 * off);
+    rim.intensity = 90 + 70 * off;
+  }
   function place() {
     const i = Math.min(lastStop - 1, Math.floor(position));
     const t = smooth(position - i);
@@ -533,6 +633,10 @@ export function createBoard(
     // Older 4:3 screens have less width beside the text, so step back a little.
     const squeeze = clamp((1.6 - width / height) / 0.4) * (1 - portrait) * 0.17;
     const mix = (u: number, v: number) => u + (v - u) * t;
+    light(t, s, e);
+    const fov = mix(s.fov, e.fov);
+    // Pulls back from the tiles while they gather, when the page opens.
+    const near = (1 - pulse) ** 3;
     to.fromArray(s.to).lerp(a.fromArray(e.to), t);
     from.fromArray(s.from).lerp(a.fromArray(e.from), t);
     to.y += mix(s.rise, e.rise) * portrait;
@@ -542,12 +646,14 @@ export function createBoard(
       .sub(to)
       .multiplyScalar(
         (1 + (mix(s.tall, e.tall) - 1) * portrait + squeeze) *
-          (1 + 0.14 * Math.sin(Math.PI * t)),
+          (1 + 0.14 * Math.sin(Math.PI * t)) *
+          (1 - 0.55 * near) *
+          (LENS / Math.tan((fov * Math.PI) / 360)),
       );
     // Tall screens look more squarely at the board, so nothing is cut off.
     from.x *= 1 - 0.45 * portrait;
     from.add(to);
-    from.x += pointer.x * 0.28;
+    from.x += pointer.x * 0.45;
     from.y = Math.max(-2.2, from.y - pointer.y * 0.16);
     // Fog hides the counter's far edge, never the board, at any distance.
     const distance = from.distanceTo(to);
@@ -556,7 +662,10 @@ export function createBoard(
     camera.position.copy(from);
     camera.lookAt(to);
     // A slight bank through each move, level again at every stop.
-    camera.rotateZ(Math.sin(Math.PI * t) * (i % 2 ? 0.055 : -0.055));
+    camera.rotateZ(
+      Math.sin(Math.PI * t) * (i % 2 ? 0.075 : -0.075) + near * 0.2,
+    );
+    camera.fov = fov;
     const dx = mix(s.shift, e.shift) * (1 - portrait) * width;
     camera.setViewOffset(
       width,
@@ -596,6 +705,11 @@ export function createBoard(
       label.update(position, pulse, glint, touch),
       wall.update(position, 1, -9, nowhere),
     ];
+    if (dust.visible) {
+      dust.position.y = Math.sin(now / 7000) * 0.35;
+      dust.rotation.y = Math.sin(now / 11000) * 0.12 + position * 0.05;
+    }
+    place();
     // Shadows redraw every tile again, so moving ones refresh on every other
     // frame, or less often on slow devices.
     stale ||= moved[0] || moved[1];
@@ -604,7 +718,6 @@ export function createBoard(
       renderer.shadowMap.needsUpdate = true;
       stale = false;
     }
-    place();
     renderer.render(scene, camera);
     // Three sustained slow stretches lower quality one step at a time.
     const gap = now - previous;
@@ -613,6 +726,7 @@ export function createBoard(
     if (slow > 24 && tier < 2) {
       slow = 0;
       tier++;
+      if (mirror.visible) polish(false);
       if (tier === 2) {
         key.shadow.mapSize.set(1024, 1024);
         key.shadow.map?.dispose();
@@ -679,9 +793,9 @@ export function createBoard(
       canvas.removeEventListener("webglcontextlost", onLost);
       document.removeEventListener("visibilitychange", request);
       scene.traverse((item) => {
-        if (item instanceof Mesh) {
+        if (item instanceof Mesh || item instanceof Points) {
           item.geometry.dispose();
-          (item.material as MeshStandardMaterial).dispose();
+          (item.material as Material).dispose();
           if (item instanceof InstancedMesh) item.dispose();
         }
       });

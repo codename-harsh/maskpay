@@ -36,13 +36,13 @@
   margin-block: 14px 30px;
   color: #cfc7ba;
 }
-/* The covered ID: eight pink tiles. */
+/* The covered ID: eight glazed tiles. */
 .handle span {
   width: 112px;
   height: 15px;
   background: repeating-linear-gradient(
     90deg,
-    var(--pink) 0 12px,
+    var(--glaze) 0 12px,
     transparent 12px 14px
   );
 }
@@ -106,7 +106,7 @@
   text-underline-offset: 4px;
 }
 .payment .problem {
-  color: #ff7ea6;
+  color: #ffab85;
   font-weight: 600;
 }
 .payment [role="alert"] > :is(p, .btn) {

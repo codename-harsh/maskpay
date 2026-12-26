@@ -74,24 +74,17 @@ test("turning motion off is remembered and every stop stays readable", async ({
     page.getByRole("heading", { name: "Now make yours." }),
   ).toBeInViewport();
 });
-test("a device that asks for less motion starts with it off, and can opt in", async ({
+test("motion is on by default everywhere, and switching it off sticks", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   await ready(page);
-  const play = page.getByRole("button", { name: /Play the full film/ });
-  await expect(page.getByRole("button", { name: "Motion off" })).toBeVisible();
-  await expect(play).toBeInViewport();
-  await page.evaluate(() =>
-    scrollTo({ top: innerHeight, behavior: "instant" }),
-  );
-  await expect(play).not.toBeInViewport();
-  await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
-  await play.click();
-  await expect(play).toHaveCount(0);
+  await expect(page.locator(".film")).toHaveAttribute("data-motion", "true");
+  await page.getByRole("button", { name: "Motion on" }).click();
   await page.reload();
-  await expect(page.getByRole("button", { name: "Motion on" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Motion off" })).toBeVisible();
+  await expect(page.locator(".film")).toHaveAttribute("data-motion", "false");
 });
 test("text enters, holds and leaves with the scroll, in both directions", async ({
   page,
