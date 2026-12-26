@@ -281,3 +281,83 @@ test("unsupported QR images are explained and dialogs close with Escape", async 
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).not.toBeVisible();
 });
+test("what one QR exposed is not shown against another person's ID", async ({
+  page,
+}) => {
+  await page.goto("/dashboard");
+  await page.getByLabel("UPI ID").fill("9876543210@bank");
+  await page.getByLabel("Display name").fill("Asha");
+  await page.getByRole("button", { name: "Save profile locally" }).click();
+  await page
+    .getByLabel("UPI ID")
+    .fill("upi://pay?pa=shop@bank&pn=Shop&mc=5411");
+  await expect(page.locator(".exposed")).toContainText("Merchant code");
+  await page.getByRole("button", { name: "Profiles" }).click();
+  await page.getByRole("button", { name: /^Asha/ }).click();
+  await expect(page.locator(".exposed")).toHaveCount(0);
+  await expect(page.getByText(/is your phone number/)).toBeVisible();
+});
+test("a bill total can be typed with commas", async ({ page }) => {
+  await page.goto("/dashboard");
+  await page.getByRole("button", { name: "Split bill" }).click();
+  await page.getByLabel("Bill total").fill("1,201");
+  await expect(page.locator(".split-summary")).toContainText("₹600.50 each");
+});
+test("a slow answer for one link never opens payment for another", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/dashboard");
+  const hashes: string[] = [];
+  for (const name of ["First", "Second"]) {
+    await page.getByLabel("UPI ID").fill(name.toLowerCase() + "@bank");
+    await page.getByLabel("Display name").fill(name);
+    await page.getByRole("button", { name: "Create hidden QR" }).click();
+    await expect(page.locator(".real-qr")).toBeVisible();
+    hashes.push(
+      await page.evaluate(() => {
+        const pass = JSON.parse(localStorage.getItem("maskpay_passes_v4")!)[0];
+        return "#" + pass.id + "." + pass.key;
+      }),
+    );
+  }
+  const payer = await context.newPage();
+  await payer.goto("/pay" + hashes[0]);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await payer.route("**/api/pass/use", async (route) => {
+    await held;
+    await route.continue();
+  });
+  const go = payer.getByRole("button", { name: /Continue to UPI app|Opening/ });
+  await go.click();
+  await payer.evaluate((hash) => (location.hash = hash), hashes[1]);
+  await expect(payer.getByRole("heading", { name: "Second" })).toBeVisible();
+  const reply = payer.waitForResponse("**/api/pass/use");
+  release();
+  await (await reply).finished();
+  await payer.waitForTimeout(500);
+  await expect(payer.getByRole("link", { name: "Open UPI app" })).toHaveCount(
+    0,
+  );
+  await expect(go).toBeEnabled();
+});
+test("a dropped connection is explained, and a cut-off reply is not a pass", async ({
+  page,
+}) => {
+  await page.goto("/dashboard");
+  await page.getByLabel("UPI ID").fill("demo@bank");
+  await page.getByLabel("Display name").fill("River Cafe");
+  const make = page.getByRole("button", { name: "Create hidden QR" });
+  const alert = page.locator(".error");
+  await page.route("**/api/pass/create", (route) => route.abort());
+  await make.click();
+  await expect(alert).toHaveText(/Couldn’t reach MaskPay/);
+  await page.unroute("**/api/pass/create");
+  await page.route("**/api/pass/create", (route) =>
+    route.fulfill({ contentType: "application/json", body: '{"ownerKey":"a' }),
+  );
+  await make.click();
+  await expect(alert).toBeVisible();
+  await expect(page.locator(".real-qr")).toHaveCount(0);
+});

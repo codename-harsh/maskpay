@@ -176,7 +176,8 @@ export default function Studio() {
     setEditing(null);
     setTemplateTitle(item.name);
     setDirect(item.direct);
-    update(item.settings);
+    // Older templates have no code setting. Do not keep the last draft's.
+    update({ ...initial, ...item.settings });
     if (create) void generate(item.settings, item.direct);
   }
   function saveProfiles(items: Profile[]) {
@@ -205,13 +206,15 @@ export default function Studio() {
     setResult(null);
     setError("");
     setMessage("");
+    // The exposure list belongs to the QR that filled in the last ID.
+    if (fields.vpa !== undefined) setExposed(null);
     setDraft((prev) => ({ ...prev, ...fields }));
   }
   function imported(payment: Payment, found: Exposed) {
-    setExposed(found);
     setTemplateTitle("");
     setEditing(null);
     update(payment);
+    setExposed(found);
     setMessage("QR read on this device. Check the name and amount below.");
   }
   async function upload(file?: File) {
@@ -219,6 +222,7 @@ export default function Studio() {
     setTemplateTitle("");
     setEditing(null);
     setRevoked(false);
+    setExposed(null);
     setBusy(true);
     setResult(null);
     setError("");
@@ -322,7 +326,6 @@ export default function Studio() {
       setTemplates([]);
       setTemplateTitle("");
       setEditing(null);
-      setExposed(null);
       update(initial);
       setMessage("Passes switched off and saved data erased.");
     } catch (err) {
@@ -489,10 +492,7 @@ export default function Studio() {
                       ? parseUpi(value)
                       : null;
                     if (parsed) imported(parsed, exposure(value));
-                    else {
-                      setExposed(null);
-                      update({ vpa: value.trim() });
-                    }
+                    else update({ vpa: value.trim() });
                   }}
                 />
               </label>

@@ -6,6 +6,7 @@ import {
   exposure,
   masked,
   parseUpi,
+  rupees,
   splitAmount,
   upiUri,
   validAmount,
@@ -73,6 +74,11 @@ test("bill split rounds up to paise, including tip", () => {
   assert.equal(splitAmount("100", 3, 0), "33.34");
   assert.equal(splitAmount("100", 4, 15), "28.75");
   assert.equal(splitAmount("123", 0, 10), "");
+});
+test("rupees show both paise digits or none", () => {
+  assert.equal(rupees("20.5"), "₹20.50");
+  assert.equal(rupees("1200"), "₹1,200");
+  assert.equal(rupees(""), "Open amount");
 });
 test("exposure check lists carried fields and spots phone-number IDs", () => {
   const { found, phone } = exposure(

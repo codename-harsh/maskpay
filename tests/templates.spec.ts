@@ -137,3 +137,24 @@ test("mobile direct templates stay local and do not start tracking", async ({
   expect(await page.evaluate(() => document.body.scrollWidth)).toBe(360);
   expect(calls).toEqual([]);
 });
+test("loading a template without a code clears the code from the last draft", async ({
+  page,
+}) => {
+  await fill(page);
+  await page
+    .getByRole("button", { name: "Save template", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Save current draft" }).click();
+  // Older templates have no code setting at all.
+  await page.evaluate(() => {
+    const list = JSON.parse(localStorage.getItem("maskpay_templates_v1")!);
+    delete list[0].settings.pin;
+    localStorage.setItem("maskpay_templates_v1", JSON.stringify(list));
+  });
+  await page.reload();
+  const code = page.getByLabel(/Ask for a 4-digit code/);
+  await code.check();
+  await page.getByRole("button", { name: "Templates", exact: true }).click();
+  await page.getByRole("button", { name: "Load draft" }).click();
+  await expect(code).not.toBeChecked();
+});

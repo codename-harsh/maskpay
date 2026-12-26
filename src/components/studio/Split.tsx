@@ -11,7 +11,11 @@ export default function Split({
   const [total, setTotal] = useState(initial);
   const [people, setPeople] = useState("2");
   const [tip, setTip] = useState(0);
-  const amount = splitAmount(total, Number(people), tip);
+  const amount = splitAmount(
+    total.trim().replaceAll(",", ""),
+    Number(people),
+    tip,
+  );
   return (
     <form
       onSubmit={(e) => {

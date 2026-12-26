@@ -147,7 +147,13 @@ export function upiUri(
   return "upi://pay?" + params.toString().replaceAll("+", "%20");
 }
 export function rupees(amount: string) {
-  return amount
-    ? "₹" + Number(amount).toLocaleString("en-IN", { maximumFractionDigits: 2 })
-    : "Open amount";
+  if (!amount) return "Open amount";
+  const value = Number(amount);
+  return (
+    "₹" +
+    value.toLocaleString("en-IN", {
+      minimumFractionDigits: Number.isInteger(value) ? 0 : 2,
+      maximumFractionDigits: 2,
+    })
+  );
 }
