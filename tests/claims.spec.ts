@@ -96,3 +96,34 @@ test("the studio flags a UTR that was already used on another pass", async ({
     await payer.close();
   }
 });
+
+test("a stalled status check is retried as soon as it times out", async ({
+  page,
+  browser,
+}) => {
+  const link = await make(page);
+  const payer = await browser.newPage();
+  await pay(payer, link);
+  let stalled = 0;
+  let sent = false;
+  await payer.route("**/api/pass/status", async (route) => {
+    // The first check after sending never gets a reply.
+    if (sent && !stalled++) return;
+    await route.continue();
+  });
+  sent = true;
+  await claim(payer, utr);
+  await expect(payer.locator(".paid-state")).toContainText("Sent.");
+  await expect.poll(() => stalled).toBe(1);
+
+  const claims = page.getByRole("region", { name: "Payment claims" });
+  await expect(claims).toContainText(utr, { timeout: 15000 });
+  await claims.getByRole("button", { name: "Money received" }).click();
+  await expect(claims).toContainText("You confirmed this");
+  // Requests time out after 15 seconds. Waiting for the next poll takes 23.
+  await expect(payer.locator(".paid-state")).toHaveText(
+    "The receiver confirmed your payment.",
+    { timeout: 18000 },
+  );
+  await payer.close();
+});

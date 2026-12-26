@@ -62,6 +62,7 @@ export default function Paid({
     async function check() {
       clearTimeout(next);
       if (document.hidden || disposed) return;
+      let wait = 8000;
       try {
         const now = await claimState(link, receipt);
         if (disposed) return;
@@ -70,8 +71,11 @@ export default function Paid({
       } catch (reason) {
         if (reason instanceof ApiError && [404, 410].includes(reason.status))
           return;
+        // A stalled request already used up the wait, so ask again at once.
+        if (reason instanceof DOMException && reason.name === "TimeoutError")
+          wait = 0;
       }
-      if (!disposed) next = setTimeout(check, 8000);
+      if (!disposed) next = setTimeout(check, wait);
     }
     void check();
     document.addEventListener("visibilitychange", check);
