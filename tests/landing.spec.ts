@@ -79,8 +79,51 @@ test("a device that asks for less motion starts with it off, and can opt in", as
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  await page.getByRole("button", { name: "Motion off" }).click();
+  await ready(page);
+  const play = page.getByRole("button", { name: /Play the full film/ });
+  await expect(page.getByRole("button", { name: "Motion off" })).toBeVisible();
+  await expect(play).toBeInViewport();
+  await page.evaluate(() =>
+    scrollTo({ top: innerHeight, behavior: "instant" }),
+  );
+  await expect(play).not.toBeInViewport();
+  await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+  await play.click();
+  await expect(play).toHaveCount(0);
+  await page.reload();
   await expect(page.getByRole("button", { name: "Motion on" })).toBeVisible();
+});
+test("text enters, holds and leaves with the scroll, in both directions", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await ready(page);
+  const at = (stop: number, screens = 0) =>
+    page.evaluate(
+      ([i, more]) => {
+        const box = document
+          .querySelectorAll(".stop")
+          [i].getBoundingClientRect();
+        const middle = (box.height - innerHeight) / 2;
+        scrollTo({
+          top: box.top + scrollY + middle + more * innerHeight,
+          behavior: "instant",
+        });
+      },
+      [stop, screens],
+    );
+  const text = page.locator(".stop").nth(2).locator("p");
+  await expect(page.locator(".line").first()).toBeAttached();
+  await at(2);
+  await expect(text).toBeInViewport();
+  await expect(text).toHaveCSS("opacity", "1");
+  await at(2, 0.9);
+  await expect(text).toHaveCSS("opacity", "0");
+  await at(4);
+  await at(2);
+  await expect(text).toHaveCSS("opacity", "1");
+  await at(0);
+  await expect(page.getByRole("heading", { level: 1 })).toBeInViewport();
 });
 test("without WebGL the still image stays", async ({ page }) => {
   await page.addInitScript(() => {

@@ -66,8 +66,7 @@
 .film[data-ready] canvas {
   opacity: 1;
 }
-.stage::after {
-  content: "";
+.shade {
   position: absolute;
   inset: 0;
   background: linear-gradient(
@@ -76,7 +75,7 @@
     #0c0b0ad6 40%,
     #0c0b0a00 64%
   );
-  opacity: var(--veil, 1);
+  will-change: opacity;
 }
 /* Close-ups: the strip runs across the top and the text sits below it. */
 .stop.low .stop-pin {
@@ -125,10 +124,11 @@
   align-items: center;
   padding-inline: var(--edge);
 }
+/* On the first screen only, so it never covers a later stop's text. */
 .play {
-  position: fixed;
+  position: absolute;
   right: var(--edge);
-  bottom: 28px;
+  top: calc(100svh - 84px);
   z-index: 11;
   display: flex;
   align-items: center;
@@ -308,9 +308,9 @@
     width: 44px;
     justify-content: center;
   }
-  .stage::after {
+  .shade {
     background: linear-gradient(#0c0b0a00 50%, #0c0b0acc 61%, #0c0b0a 74%);
-    opacity: 1;
+    opacity: 1 !important;
   }
   .stop .stop-pin,
   .stop.low .stop-pin {

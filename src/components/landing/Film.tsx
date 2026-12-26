@@ -18,6 +18,7 @@ export default function Film({
 }) {
   const root = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const shade = useRef<HTMLDivElement>(null);
   const motion = useMotion();
 
   useEffect(() => {
@@ -34,7 +35,13 @@ export default function Film({
           canvas.current!,
           codes,
           () => film.removeAttribute("data-ready"),
-          (amount) => film.style.setProperty("--veil", amount.toFixed(3)),
+          (amount) => {
+            // Opacity on one element. A CSS variable here would restyle all the
+            // text on every frame.
+            const next = amount.toFixed(2);
+            if (shade.current!.style.opacity !== next)
+              shade.current!.style.opacity = next;
+          },
           motion,
         );
       } catch {
@@ -297,6 +304,7 @@ export default function Film({
         </picture>
         {/* A lost or disposed WebGL context cannot be reused, so remount it. */}
         <canvas ref={canvas} key={String(motion)} />
+        <div className="shade" ref={shade} />
       </div>
       <div className="stops">{children}</div>
     </div>
