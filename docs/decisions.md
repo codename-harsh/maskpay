@@ -31,6 +31,13 @@
 ## Plain Three.js with GSAP and Lenis
 
 - **Context:** one scene driven by scroll, loaded after the text.
-- **Choice:** two instanced meshes. GSAP smooths the scroll position and reveals headings. Lenis smooths wheel input.
+- **Choice:** three instanced meshes. GSAP smooths the scroll position and reveals headings. Lenis smooths wheel input.
 - **Rejected:** React Three Fiber, which added a second renderer for a scene with no React state. Vanta, which would run a second WebGL canvas behind the first. Vite, which would mean replacing working API routes and static pages.
 - **Cost:** disposal and resizing are handled by hand in `src/components/landing/board.ts`.
+
+## Tile flight as a function of scroll
+
+- **Context:** the first film only turned tiles in place and felt static.
+- **Choice:** each tile's position is calculated from the scroll position and a fixed random seed. No physics state is stored, so any point can be reached directly and in reverse.
+- **Rejected:** a physics engine, which cannot run backwards from a scroll position and adds weight.
+- **Cost:** falling is an approximation. Per-frame values must stay off CSS variables: one on the film container restyled all its text and cost more than the 3D code.

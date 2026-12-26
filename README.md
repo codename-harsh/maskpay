@@ -63,7 +63,7 @@ sequenceDiagram
 - **Code lockout.** Five wrong codes lock the pass. The count lives in the record, so it holds across server instances.
 - **Payment claims.** The payer's browser encrypts the UTR. Only a visit that spent a use can send a claim, one per use. A decision names the exact submission the receiver saw, so a payer cannot swap the number under it. Claims stay open for 30 minutes after expiry. Switching off or replacing a pass deletes them.
 - **Local data.** Confirmed UTRs are kept to flag repeats. The payer's tab keeps its receipt, so a reload can continue. Profiles and templates hold the raw UPI ID. Recent passes hold the link key, code and owner key. Anyone who can use the browser profile can read them.
-- **One scene.** The landing page draws 2,172 tiles in two instanced meshes. Scroll position decides every frame, so scrolling back replays it in reverse. It renders only when something changes and lowers quality on slow devices. Text and a still image appear before any 3D code loads.
+- **One scene.** The landing page draws 2,802 tiles in three instanced meshes. Scroll position decides where every tile is, so scrolling back replays the film in reverse. Only a passing glint and the pointer add movement of their own. Slow devices get fewer pixels, fewer shadow updates and, last, a scene drawn on every other frame. Text and a still image appear before any 3D code loads.
 
 See [design decisions](./docs/decisions.md) and [visual notes](./docs/visuals.md).
 
