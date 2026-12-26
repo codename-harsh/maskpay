@@ -65,7 +65,16 @@ export function usePassStatus(pass: ManagedPass | null, interval = 6000) {
       pending = true;
       clearTimeout(next);
       controller = new AbortController();
-      const timeout = setTimeout(() => controller?.abort(), 10000);
+      // Replies take well under a second. Give up early once, then allow for a
+      // slow network, or it could never finish a request.
+      let stalled = false;
+      const timeout = setTimeout(
+        () => {
+          stalled = true;
+          controller?.abort();
+        },
+        failures ? 10000 : 5000,
+      );
       try {
         const response = await fetch("/api/pass/events", {
           method: "POST",
@@ -123,8 +132,13 @@ export function usePassStatus(pass: ManagedPass | null, interval = 6000) {
       } finally {
         clearTimeout(timeout);
         pending = false;
+        // The first stalled request already used up the wait, so ask again now.
+        const wait =
+          stalled && failures === 1
+            ? 0
+            : Math.min(60000, interval * 2 ** failures);
         if (!disposed && !stopped && !document.hidden)
-          next = setTimeout(refresh, Math.min(60000, interval * 2 ** failures));
+          next = setTimeout(refresh, wait);
       }
     }
     function resume() {

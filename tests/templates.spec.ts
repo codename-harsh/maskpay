@@ -158,3 +158,19 @@ test("loading a template without a code clears the code from the last draft", as
   await page.getByRole("button", { name: "Load draft" }).click();
   await expect(code).not.toBeChecked();
 });
+test("a stalled status request does not leave the studio blind", async ({
+  page,
+}) => {
+  const sent: number[] = [];
+  await page.route("**/api/pass/events", async (route) => {
+    sent.push(Date.now());
+    // The second check never gets a reply.
+    if (sent.length !== 2) await route.continue();
+  });
+  await fill(page);
+  await page.getByRole("button", { name: "Create hidden QR" }).click();
+  await expect(page.locator(".pass-status")).toHaveText("Live");
+  await expect.poll(() => sent.length, { timeout: 40000 }).toBe(3);
+  expect(sent[2] - sent[1]).toBeLessThan(8000);
+  await expect(page.locator(".pass-status")).toHaveText("Live");
+});
