@@ -141,6 +141,8 @@ test("two tabs on one phone share one name", async ({ page, browser }) => {
     "already has another name",
   );
   await tab.unroute("**/api/room/view");
+  // After failures the page waits longer each time. Back online, it asks at once.
+  await tab.evaluate(() => window.dispatchEvent(new Event("online")));
   await expect(tab.locator(".me")).toContainText("Aman", slow);
   await phone.context().close();
 });
