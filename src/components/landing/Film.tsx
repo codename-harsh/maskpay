@@ -45,7 +45,7 @@ export default function Film({
           motion,
         );
       } catch {
-        return; // No WebGL. The still image stays.
+        return; // No WebGL or no GPU. The still image stays.
       }
       // Each stop holds its text still for a while, then hands over to the
       // next. The camera keeps drifting through a hold, so nothing freezes.

@@ -387,7 +387,18 @@ export function createBoard(
     antialias: true,
     alpha: false,
     powerPreference: "high-performance",
+    failIfMajorPerformanceCaveat: true,
   });
+  // Without a GPU the processor draws the scene and the page freezes for
+  // seconds. The flag above misses some of these, so check the name too.
+  const gl = renderer.getContext();
+  const info = gl.getExtension("WEBGL_debug_renderer_info");
+  const device = gl.getParameter(info?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER);
+  if (/swiftshader|llvmpipe|softpipe|basic render/i.test(String(device))) {
+    renderer.dispose();
+    renderer.forceContextLoss();
+    throw Error("No GPU");
+  }
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.02;
   renderer.shadowMap.enabled = true;
