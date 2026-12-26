@@ -4,7 +4,7 @@
 
 MaskPay makes a UPI QR you can switch off. It hides your UPI ID, expires on time and stops when you say so. It is for freelancers, sellers and groups who share a payment QR in chats.
 
-![A tiled QR board with its UPI ID covered in pink](./public/maskpay.jpg)
+![A tiled QR board with its UPI ID covered in blue](./public/maskpay.jpg)
 
 ## Try it
 
@@ -63,7 +63,7 @@ sequenceDiagram
 - **Code lockout.** Five wrong codes lock the pass. The count lives in the record, so it holds across server instances.
 - **Payment claims.** The payer's browser encrypts the UTR. Only a visit that spent a use can send a claim, one per use. A decision names the exact submission the receiver saw, so a payer cannot swap the number under it. Claims stay open for 30 minutes after expiry. Switching off or replacing a pass deletes them.
 - **Local data.** Confirmed UTRs are kept to flag repeats. The payer's tab keeps its receipt, so a reload can continue. Profiles and templates hold the raw UPI ID. Recent passes hold the link key, code and owner key. Anyone who can use the browser profile can read them.
-- **One scene.** The landing page draws 2,802 tiles in three instanced meshes. Scroll position decides where every tile is, so scrolling back replays the film in reverse. Only a passing glint and the pointer add movement of their own. Slow devices get fewer pixels, fewer shadow updates and, last, a scene drawn on every other frame. Text and a still image appear before any 3D code loads.
+- **One scene.** The landing page draws 2,802 tiles in three instanced meshes. Scroll position decides where every tile is, so scrolling back replays the film in reverse. Only a passing glint and the pointer add movement of their own. Slow devices lose the counter reflection, then get fewer pixels, fewer shadow updates and, last, a scene drawn on every other frame. Text and a still image appear before any 3D code loads.
 
 See [design decisions](./docs/decisions.md) and [visual notes](./docs/visuals.md).
 

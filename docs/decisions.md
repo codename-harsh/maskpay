@@ -41,3 +41,10 @@
 - **Choice:** each tile's position is calculated from the scroll position and a fixed random seed. No physics state is stored, so any point can be reached directly and in reverse.
 - **Rejected:** a physics engine, which cannot run backwards from a scroll position and adds weight.
 - **Cost:** falling is an approximation. Per-frame values must stay off CSS variables: one on the film container restyled all its text and cost more than the 3D code.
+
+## Motion on by default
+
+- **Context:** with the device setting respected, the page looked static to its owner, whose Windows animations are off.
+- **Choice:** motion always starts on. The header button turns it off and is remembered.
+- **Rejected:** starting calm with a button to play the film.
+- **Cost:** people who ask their device for less motion see the film until they switch it off. This goes against the usual accessibility advice.
