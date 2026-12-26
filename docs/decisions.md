@@ -42,6 +42,20 @@
 - **Rejected:** showing "paid" as soon as a UTR is entered, which would help fraud. A payment gateway, which needs a merchant account for each receiver.
 - **Cost:** checking is manual. Repeats are flagged only in the browser that confirmed the first one.
 
+## Keep a split room in one record
+
+- **Context:** up to 20 friends change the same room, sometimes at the same moment.
+- **Choice:** one encrypted record with a seat per name and conditional writes. Each friend writes once per step, so 25 tries always get through. See `src/lib/rooms.ts`.
+- **Rejected:** Redis, which updates one seat easily but would become a second place that must not lose data. One file per seat, which avoids clashes but needs up to 20 reads per check.
+- **Cost:** with 20 people at once, the slowest request took 5.9 s in a simulation with 60 to 180 ms per storage call. The first person to pick a name holds it, so the creator must sort out a wrong pick.
+
+## Keep 500 receipts on a pass
+
+- **Context:** a pass remembered 100 receipts, so on an unlimited pass the earliest payers could no longer send a UTR.
+- **Choice:** keep 500 in the same record.
+- **Rejected:** a separate file per payer, which adds reads and cleanup for a rare case.
+- **Cost:** about 35 KB for a very busy pass, rewritten on each use. A pass still accepts at most 100 claims.
+
 ## Plain Three.js with GSAP and Lenis
 
 - **Context:** one scene driven by scroll, loaded after the text.

@@ -7,17 +7,27 @@ import { randomBytes } from "node:crypto";
 // that, so this file fakes the network instead. No request leaves the machine.
 process.env.BLOB_READ_WRITE_TOKEN = "vercel_blob_rw_teststore_fake";
 process.env.ENCRYPTION_MASTER_KEY = "a fake key used only by this test file";
-delete process.env.BLOB_STORE_ID;
+process.env.BLOB_STORE_ID = "teststore";
+// Without a token the library searches this machine's files on every call.
+process.env.VERCEL_OIDC_TOKEN = [
+  "{}",
+  JSON.stringify({ exp: Date.now() / 1000 + 86400 }),
+  "",
+]
+  .map((part) => Buffer.from(part).toString("base64url"))
+  .join(".");
 
 const text = (size: number) =>
   randomBytes(size).toString("base64url").slice(0, size);
 const files = new Map<string, { value: string; etag: string }>();
-const lifetimes: number[] = [];
-const nameOf = (path: string) => path.slice(path.indexOf("passes/"));
+let lifetimes: number[] = [];
+let delay = 0;
+const nameOf = (path: string) => path.slice(path.search(/(passes|rooms)\//));
 
 globalThis.fetch = async (input, init) => {
   const url = new URL(String(input));
   const headers = new Headers(init?.headers);
+  if (delay) await new Promise((r) => setTimeout(r, Math.random() * delay));
   if (init?.method === "PUT") {
     lifetimes.push(Number(headers.get("x-ttl-days")));
     const name = nameOf(url.searchParams.get("pathname")!);
@@ -61,4 +71,30 @@ test("stored passes outlive the claim window of a 24-hour pass", () => {
   // Files are deleted at the first midnight UTC after this many days.
   assert.ok(lifetimes.length > 0);
   assert.ok(lifetimes.every((days) => days >= 2));
+});
+test("20 friends at once on a slow store: nobody is lost or refused", async () => {
+  const { access, create } = await import("../src/lib/rooms");
+  const link = { id: text(22), proof: text(43) };
+  lifetimes = [];
+  const { ownerKey } = await create({
+    ...link,
+    card: text(3000),
+    vpa: text(60),
+    seats: 20,
+    days: 7,
+  });
+  delay = 20;
+  await Promise.all(
+    Array.from({ length: 20 }, async (_, seat) => {
+      const key = text(22);
+      await access("take", { ...link, seat, key });
+      await access("paid", { ...link, key, box: "" });
+    }),
+  );
+  delay = 0;
+  const { seats } = (await access("manage", { ...link, ownerKey })) as {
+    seats: { state: string }[];
+  };
+  assert.ok(seats.every((s) => s.state === "waiting"));
+  assert.ok(lifetimes.every((days) => days >= 8));
 });

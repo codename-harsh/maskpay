@@ -34,8 +34,10 @@ import {
   revokePass,
   type ManagedPass,
 } from "@/lib/pass-client";
+import { manageRoom, readRooms, roomsKey, seatsKey } from "@/lib/room-client";
 import Output, { type Result } from "./Output";
 import Split from "./Split";
+import Rooms from "./Rooms";
 
 import {
   Templates,
@@ -49,7 +51,12 @@ import { CLAIM_GRACE } from "@/lib/claims";
 
 type Profile = { alias: string; vpa: string };
 type Panel =
-  "Templates" | "Profiles" | "Recent passes" | "Split bill" | "Privacy";
+  | "Templates"
+  | "Profiles"
+  | "Recent passes"
+  | "Split bill"
+  | "Split rooms"
+  | "Privacy";
 const profilesKey = "maskpay_personas_v2",
   historyKey = "maskpay_passes_v4";
 type Exposed = ReturnType<typeof exposure>;
@@ -93,6 +100,9 @@ export default function Studio() {
   const [templateTitle, setTemplateTitle] = useState("");
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [history, setHistory] = useState<ManagedPass[]>([]);
+  const [rooms, setRooms] = useState(0);
+  // The share worked out in Split bill, when a room starts from there.
+  const [share, setShare] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [exposed, setExposed] = useState<Exposed | null>(null);
@@ -121,6 +131,10 @@ export default function Studio() {
       localStorage.removeItem("maskpay_passes_v3");
       const passes = recent();
       setHistory(passes);
+      const open = readRooms();
+      setRooms(open.length);
+      if (localStorage.getItem(roomsKey))
+        localStorage.setItem(roomsKey, JSON.stringify(open));
       if (localStorage.getItem(historyKey) !== JSON.stringify(passes))
         localStorage.setItem(historyKey, JSON.stringify(passes));
     } catch {
@@ -152,6 +166,7 @@ export default function Studio() {
 
   function open(name: Panel, save = false) {
     setSaving(save);
+    setShare(null);
     refresh();
     setPanel(name);
     dialog.current?.showModal();
@@ -308,7 +323,10 @@ export default function Studio() {
     setBusy(true);
     setError("");
     try {
-      const results = await Promise.allSettled(recent().map(revokePass));
+      const results = await Promise.allSettled([
+        ...recent().map(revokePass),
+        ...readRooms().map((room) => manageRoom(room, "close")),
+      ]);
       const failed = results.filter(
         (r) =>
           r.status === "rejected" &&
@@ -317,17 +335,25 @@ export default function Studio() {
       if (failed)
         throw Error(
           failed +
-            " active passes could not be switched off. Nothing was erased.",
+            " active passes or rooms could not be switched off. Nothing was erased.",
         );
-      for (const key of [historyKey, profilesKey, templatesKey, utrsKey])
+      for (const key of [
+        historyKey,
+        roomsKey,
+        seatsKey,
+        profilesKey,
+        templatesKey,
+        utrsKey,
+      ])
         localStorage.removeItem(key);
+      setRooms(0);
       setHistory([]);
       setProfiles([]);
       setTemplates([]);
       setTemplateTitle("");
       setEditing(null);
       update(initial);
-      setMessage("Passes switched off and saved data erased.");
+      setMessage("Passes and rooms switched off and saved data erased.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Try again.");
     } finally {
@@ -358,6 +384,9 @@ export default function Studio() {
           <button disabled={busy} onClick={() => open("Recent passes")}>
             <History /> Recent passes{" "}
             {history.length > 0 && "(" + history.length + ")"}
+          </button>
+          <button disabled={busy} onClick={() => open("Split rooms")}>
+            <SplitSquareHorizontal /> Split rooms {rooms > 0 && `(${rooms})`}
           </button>
           <button disabled={busy} onClick={() => open("Privacy")}>
             <Trash2 /> Erase my data
@@ -734,9 +763,12 @@ export default function Studio() {
             <>
               <p>
                 This switches off {history.length || "any"} recent{" "}
-                {history.length === 1 ? "pass" : "passes"} made here, then
-                deletes your saved passes, profiles, templates and confirmed
-                UTRs from this browser. You can’t undo it.
+                {history.length === 1 ? "pass" : "passes"}
+                {rooms > 0 &&
+                  ` and ${rooms} split ${rooms === 1 ? "room" : "rooms"}`}{" "}
+                made here, then deletes your saved passes, rooms, profiles,
+                templates, confirmed UTRs and names you picked in other rooms
+                from this browser. You can’t undo it.
               </p>
               <button
                 className="btn"
@@ -757,6 +789,21 @@ export default function Studio() {
                 });
                 dialog.current?.close();
               }}
+              room={(amount) => {
+                setShare(amount);
+                setPanel("Split rooms");
+              }}
+            />
+          ) : panel === "Split rooms" ? (
+            <Rooms
+              start={share !== null}
+              draft={{
+                vpa: draft.vpa,
+                alias: draft.alias,
+                note: draft.note,
+                amount: share || draft.amount,
+              }}
+              changed={() => setRooms(readRooms().length)}
             />
           ) : panel === "Profiles" ? (
             <>

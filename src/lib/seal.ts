@@ -5,6 +5,7 @@
 //   card = display name, amount, note and bank handle (released on preview)
 //   vpa  = the full UPI ID                            (released on use)
 // A payer may add a third kind, utr, which only the creator is given.
+// Split rooms (/room#<id>.<key>) use the same boxes, with one utr per seat.
 // "proof" is derived from the key. It lets the server refuse strangers who
 // know an id, without teaching the server the key itself.
 
@@ -14,7 +15,7 @@ export type Card = {
   note: string;
   masked: string;
 };
-type Label = "card" | "vpa" | "utr";
+type Label = "card" | "vpa" | "utr" | `utr/${number}`;
 export type Link = { id: string; key: string };
 
 const bytes = new TextEncoder();

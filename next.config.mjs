@@ -35,7 +35,7 @@ const nextConfig = {
         ],
       },
       {
-        source: "/pay{/:path}*",
+        source: "/:page(pay|room){/:path}*",
         headers: [
           { key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" },
           { key: "Cache-Control", value: "private, no-store" },

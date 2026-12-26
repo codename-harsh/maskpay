@@ -9,11 +9,14 @@ const allowance: Record<string, number> = {
   events: 300,
   status: 200,
   use: 40,
+  "room/create": 30,
+  "room/manage": 300,
+  "room/view": 300,
 };
 const WINDOW = 60000;
 // Open pages poll these. Counting them in the shared store would use up its
 // quota, and they never write, so the guard on each instance is enough.
-const polled = ["events", "status"];
+const polled = ["events", "status", "room/manage", "room/view"];
 
 /** Null until a store is connected. The guard on each instance still works. */
 function sharedCounter() {

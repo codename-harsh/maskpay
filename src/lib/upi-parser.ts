@@ -29,7 +29,7 @@ export function masked(value: string, hint = false) {
 export function validAmount(value: string) {
   return /^(0|[1-9]\d{0,6})(\.\d{1,2})?$/.test(value) && Number(value) > 0;
 }
-function safeLabel(value: string, max: number) {
+export function safeLabel(value: string, max: number) {
   return (
     value.length <= max &&
     !/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/.test(

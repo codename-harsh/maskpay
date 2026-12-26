@@ -4,9 +4,11 @@ import { rupees, splitAmount } from "@/lib/upi-parser";
 export default function Split({
   initial,
   apply,
+  room,
 }: {
   initial: string;
   apply: (amount: string, count: number) => void;
+  room: (amount: string) => void;
 }) {
   const [total, setTotal] = useState(initial);
   const [people, setPeople] = useState("2");
@@ -71,6 +73,9 @@ export default function Split({
       </div>
       <button className="btn" disabled={!amount}>
         Apply split
+      </button>
+      <button type="button" className="btn light" onClick={() => room(amount)}>
+        Track who paid in a split room
       </button>
     </form>
   );

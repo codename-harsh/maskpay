@@ -5,7 +5,7 @@ import { readClaim, resolveClaim, type ManagedPass } from "@/lib/pass-client";
 type Seen = { utr: string; ref: string };
 export const utrsKey = "maskpay_utrs_v1";
 /** Numbers already marked received here, to spot one being used twice. */
-function seen(): Seen[] {
+export function seen(): Seen[] {
   try {
     const list = JSON.parse(localStorage.getItem(utrsKey) || "[]");
     return Array.isArray(list) ? list : [];
@@ -13,7 +13,7 @@ function seen(): Seen[] {
     return [];
   }
 }
-function remember(utr: string, ref: string, state: ClaimState) {
+export function remember(utr: string, ref: string, state: ClaimState) {
   const rest = seen().filter((s) => s.ref !== ref);
   if (state === "received") rest.unshift({ utr, ref });
   try {

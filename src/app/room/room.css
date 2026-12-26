@@ -1,0 +1,80 @@
+.room h2 {
+  font-size: 36px;
+}
+.room strong small {
+  font-size: 0.36em;
+  font-weight: 600;
+  font-stretch: 100%;
+  color: var(--grey);
+}
+.names {
+  display: grid;
+  gap: 10px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.names button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-height: 58px;
+  padding: 6px 18px 2px;
+  text-align: left;
+  font-size: 21px;
+  background: var(--tile);
+  color: #14120f;
+  border-radius: 4px;
+}
+.names b {
+  overflow-wrap: anywhere;
+}
+.names button:hover:not(:disabled) {
+  background: #fff8ea;
+}
+.names button:has(span) {
+  background: var(--raised);
+  color: var(--grey);
+}
+.names i {
+  flex: none;
+  font-style: normal;
+}
+.names span {
+  flex: none;
+  font-size: 16px;
+}
+.room .me {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+.me span {
+  overflow-wrap: anywhere;
+}
+.me b {
+  font-size: 23px;
+}
+.room .link {
+  flex: none;
+  min-height: 44px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.desk {
+  text-align: center;
+}
+.desk svg {
+  margin-top: 28px;
+  border-radius: 4px;
+}
+/* A phone cannot scan its own screen. */
+@media (hover: none) and (pointer: coarse) {
+  .desk {
+    display: none;
+  }
+}

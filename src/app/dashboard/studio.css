@@ -570,6 +570,54 @@
   font-size: 32px;
   line-height: 1.2;
 }
+.studio textarea {
+  width: 100%;
+  padding: 12px 14px 8px;
+  font-size: 19px;
+  line-height: 1.4;
+  color: var(--ivory);
+  background: var(--ground);
+  border: 1px solid #575047;
+  border-radius: 4px;
+  resize: vertical;
+}
+.studio textarea::placeholder {
+  color: #8f877b;
+}
+.shares {
+  display: grid;
+  gap: 10px;
+}
+.studio .shares label {
+  grid-template-columns: minmax(0, 1fr) 150px;
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+.room-board .claims,
+.room-board .output-buttons {
+  margin-block: 0;
+}
+.room-board .claims li b {
+  font-size: 21px;
+  overflow-wrap: anywhere;
+}
+.room-board .decide {
+  flex-wrap: wrap;
+  gap: 0 24px;
+}
+.room-notice {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.room-board summary {
+  min-height: 44px;
+  cursor: pointer;
+}
+.room-board details svg {
+  display: block;
+  margin-inline: auto;
+  border-radius: 4px;
+}
 @media (max-width: 860px) {
   .workspace {
     grid-template-columns: minmax(0, 1fr);

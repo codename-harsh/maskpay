@@ -15,6 +15,12 @@ MaskPay makes a UPI QR you can switch off. It hides your UPI ID, expires on time
 5. After paying, the payer can tap **I've paid** and send the 12-digit UTR. It appears in the studio. Find it in your bank or UPI app, then choose **Money received** or **Not found**.
 6. **Switch off** or **Replace** the pass at any time. **Erase my data** switches off every active pass, then clears this browser.
 
+### Split a bill with friends
+
+1. Open **Split rooms**, type who owes you and how much. Shares can differ.
+2. Send the one link to the group. Each friend picks a name, pays in a UPI app and taps **I've paid**, with or without a UTR.
+3. Check your bank, then choose **Money received** or **Not found**. **Paid another way** covers cash. **Copy reminder** lists only the people who still owe.
+
 Use a fictional ID such as `demo@invalid` for a demonstration, and stop before authorizing a payment.
 
 ## Who sees what
@@ -24,7 +30,8 @@ Use a fictional ID such as `demo@invalid` for a demonstration, and stop before a
 | Has a photo of the QR | A web link | The UPI ID, until they open the link and continue |
 | Opens the link | Display name, amount, note, bank handle | The UPI ID |
 | Continues | The UPI ID. Their app may show the registered name | Other passes |
-| MaskPay's server | Expiry, limits, use count, number and state of payment claims | UPI ID, name, amount, note, 4-digit code, UTR |
+| Has a split room link | Names, shares, which names are taken. The UPI ID after picking a name | Who has paid, other people's UTRs |
+| MaskPay's server | Expiry, limits, use count, number and state of payment claims, number of seats in a room | UPI ID, name, amount, note, 4-digit code, UTR, names in a room |
 
 What this does not do:
 
@@ -33,6 +40,8 @@ What this does not do:
 - The hosting provider still sees ordinary request data such as IP addresses.
 - The encryption code is served by the same site. Someone who controls the deployment could change it, so the promise covers stored data and logs, not a malicious release.
 - A display name is typed by the sender and is not verified.
+- A split room cannot check who picks a name. Anyone with the link can take a free one, and the creator can free it again.
+- Only the browser that created a room can manage it. Clearing its data gives up control.
 
 ## Architecture
 
@@ -62,7 +71,8 @@ sequenceDiagram
 - **Safe retries.** Each visit has a random receipt. If a reply is lost, repeating the receipt returns the same box and does not spend another use.
 - **Code lockout.** Five wrong codes lock the pass. The count lives in the record, so it holds across server instances.
 - **Payment claims.** The payer's browser encrypts the UTR. Only a visit that spent a use can send a claim, one per use. A decision names the exact submission the receiver saw, so a payer cannot swap the number under it. Claims stay open for 30 minutes after expiry. Switching off or replacing a pass deletes them.
-- **Local data.** Confirmed UTRs are kept to flag repeats. The payer's tab keeps its receipt, so a reload can continue. Profiles and templates hold the raw UPI ID. Recent passes hold the link key, code and owner key. Anyone who can use the browser profile can read them.
+- **Split rooms.** A room is one record with up to 20 seats, changed by conditional writes. A write fails only when another one landed first, so a bounded number of retries always gets a full group through. A random key on the friend's device holds the name. Every change gives a seat a new reference, so the creator can only settle or free what was on screen.
+- **Local data.** Confirmed UTRs are kept to flag repeats. The payer's tab keeps its receipt, so a reload can continue. Profiles and templates hold the raw UPI ID. Recent passes and split rooms hold the link key and owner key, and a pass also its code. A friend's device keeps its key for each room. Anyone who can use the browser profile can read them.
 - **One scene.** The landing page draws 2,802 tiles in three instanced meshes. Scroll position decides where every tile is, so scrolling back replays the film in reverse. Only a passing glint and the pointer add movement of their own. Slow devices lose the counter reflection, then get fewer pixels, fewer shadow updates and, last, a scene drawn on every other frame. Text and a still image appear before any 3D code loads. Without a GPU the still image stays, because drawing the film on the processor froze the page for seconds.
 
 See [design decisions](./docs/decisions.md) and [visual notes](./docs/visuals.md).
@@ -89,7 +99,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-The browser suite decodes the downloaded PNG, compares it with the clipboard, opens the pass as a payer, and checks that no request contains the link key or UPI ID. It also covers payment claims, codes and lockout, lost replies, erasing data, motion settings, missing WebGL and the Hindi page. It scans the 3D board itself to prove that it is a working QR. Set `TEST_BROWSER=msedge` to use an installed Microsoft Edge. `TEST_BASE_URL` targets a deployed test environment and creates short-lived sample passes.
+The browser suite decodes the downloaded PNG, compares it with the clipboard, opens the pass as a payer, and checks that no request contains the link key or UPI ID. It also covers payment claims, split rooms, codes and lockout, lost replies, erasing data, motion settings, missing WebGL and the Hindi page. It scans the 3D board itself to prove that it is a working QR. Set `TEST_BROWSER=msedge` to use an installed Microsoft Edge. `TEST_BASE_URL` targets a deployed test environment and creates short-lived sample passes.
 
 ## Deployment
 
@@ -116,6 +126,20 @@ Every action is `POST /api/pass/<action>` with a JSON body holding `id` and `pro
 | `resolve` | `ownerKey`, `ref`, `state` | Mark a claim `received` or `missing` |
 | `rotate` | `ownerKey`, `nextProof`, `card`, `vpa`, optional `pin` | Replace the key and restart the limits |
 | `revoke` | `ownerKey` | Switch the pass off and delete its boxes |
+
+Split rooms use `POST /api/room/<action>` in the same way.
+
+| Action | Extra fields | Purpose |
+| --- | --- | --- |
+| `create` | `card`, `vpa`, `seats`, `days` | Store a room for 1, 3 or 7 days |
+| `view` | `key` | Read the encrypted card, taken seats and your own state |
+| `take` | `key`, `seat` | Hold a seat and get the encrypted UPI ID |
+| `leave` | `key` | Give up a seat before claiming |
+| `paid` | `key`, `box` | Say you paid. The box holds an encrypted UTR or is empty |
+| `manage` | `ownerKey` | Read every seat |
+| `settle` | `ownerKey`, `seat`, `ref`, `state` | Mark a seat `received` or `missing` |
+| `free` | `ownerKey`, `seat`, `ref` | Empty a seat and lock out its device |
+| `close` | `ownerKey` | Close the room and delete its boxes |
 
 Older `/pay/<token>` links are retired. They lasted at most one day.
 
