@@ -49,6 +49,16 @@ test("UPI fields round-trip once, including punctuation and Unicode", () => {
   const draft = { vpa, alias: "A & B", amount: "20.50", note: "₹50 + 10% tip" };
   assert.deepEqual(parseUpi(upiUri(draft, "MP1234")), draft);
 });
+test("an early payer can still claim after 150 more uses", async () => {
+  const { auth, link } = await issue({ limit: 0 });
+  const receipt = token();
+  await access("use", { ...auth, receipt });
+  for (let i = 0; i < 150; i++) await spend(auth);
+  const box = await lock(link, "utr", "412345678901");
+  assert.deepEqual(await access("claim", { ...auth, receipt, box }), {
+    state: "waiting",
+  });
+});
 test("reject ambiguous or invalid UPI input", () => {
   for (const value of [
     "upi://pay?pa=invalid",

@@ -20,7 +20,11 @@ export function leaveRoute(stalled: RequestCredentials) {
   if (route === stalled) route = stalled === "omit" ? "same-origin" : "omit";
 }
 
-export async function request<T>(url: string, body?: unknown): Promise<T> {
+export async function request<T>(
+  url: string,
+  body?: unknown,
+  patience = 15000,
+): Promise<T> {
   const credentials = currentRoute();
   let response: Response, data;
   try {
@@ -33,7 +37,7 @@ export async function request<T>(url: string, body?: unknown): Promise<T> {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(body),
             credentials,
-            signal: AbortSignal.timeout(15000),
+            signal: AbortSignal.timeout(patience),
           },
     );
     data = await response.json().catch((reason) => {

@@ -145,12 +145,16 @@ export const sendClaim = async (link: Link, receipt: string, utr: string) =>
     receipt,
     box: await lock(link, "utr", utr),
   });
-export const claimState = async (link: Link, receipt: string) =>
-  request<{ state: ClaimState | "" }>("/api/pass/status", {
-    id: link.id,
-    proof: await proof(link),
-    receipt,
-  });
+export const claimState = async (
+  link: Link,
+  receipt: string,
+  patience?: number,
+) =>
+  request<{ state: ClaimState | "" }>(
+    "/api/pass/status",
+    { id: link.id, proof: await proof(link), receipt },
+    patience,
+  );
 
 /** The creator's side. Anything that is not a UTR came from a tampered page. */
 export async function readClaim(pass: ManagedPass, claim: Claim) {

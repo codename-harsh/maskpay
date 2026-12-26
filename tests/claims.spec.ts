@@ -120,10 +120,10 @@ test("a stalled status check is retried as soon as it times out", async ({
   await expect(claims).toContainText(utr, { timeout: 15000 });
   await claims.getByRole("button", { name: "Money received" }).click();
   await expect(claims).toContainText("You confirmed this");
-  // Requests time out after 15 seconds. Waiting for the next poll takes 23.
+  // The first timeout is 5 seconds, and the retry follows at once.
   await expect(payer.locator(".paid-state")).toHaveText(
     "The receiver confirmed your payment.",
-    { timeout: 18000 },
+    { timeout: 12000 },
   );
   await payer.close();
 });

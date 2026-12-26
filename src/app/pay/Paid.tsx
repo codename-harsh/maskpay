@@ -1,8 +1,9 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { validUtr, type ClaimState } from "@/lib/claims";
 import { ApiError } from "@/lib/browser";
 import { claimState, sendClaim } from "@/lib/pass-client";
 import type { Link } from "@/lib/seal";
+import { usePoll } from "@/lib/usePoll";
 
 const words = {
   en: {
@@ -52,57 +53,41 @@ export default function Paid({
   const [utr, setUtr] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const sends = useRef(0);
   const t = words[lang];
 
   // Also restores the state after the phone reloads this tab.
-  useEffect(() => {
-    if (state === "received") return;
-    let disposed = false;
-    let pending = false;
-    let next: ReturnType<typeof setTimeout>;
-    async function check() {
-      // Returning to the tab must not start a second loop beside this one.
-      if (pending || document.hidden || disposed) return;
-      clearTimeout(next);
-      pending = true;
-      let wait = 8000;
-      try {
-        const now = await claimState(link, receipt);
-        if (disposed) return;
-        if (now.state) setState(now.state);
-        // "Not found" can still be corrected, so keep asking.
-        if (!now.state || now.state === "received") return;
-      } catch (reason) {
-        if (reason instanceof ApiError && [404, 410].includes(reason.status))
-          return;
-        // A stalled request already used up the wait, so ask again at once.
-        if (reason instanceof Error && reason.name === "TimeoutError") wait = 0;
-      } finally {
-        pending = false;
-      }
-      if (!disposed) next = setTimeout(check, wait);
+  const refresh = usePoll(async (patience) => {
+    const before = sends.current;
+    try {
+      const now = await claimState(link, receipt, patience);
+      // A reply from before the last submission is out of date.
+      if (sends.current !== before) return true;
+      if (now.state) setState(now.state);
+      // "Not found" can still be corrected, so keep asking.
+      return !!now.state && now.state !== "received";
+    } catch (reason) {
+      if (reason instanceof ApiError && [404, 410].includes(reason.status))
+        return false;
+      throw reason;
     }
-    void check();
-    document.addEventListener("visibilitychange", check);
-    return () => {
-      disposed = true;
-      clearTimeout(next);
-      document.removeEventListener("visibilitychange", check);
-    };
-  }, [link, receipt, state]);
+  }, 8000);
 
   async function send(event: FormEvent) {
     event.preventDefault();
     if (busy || !validUtr(utr)) return;
     setBusy(true);
     setError("");
+    sends.current++;
     try {
       setState((await sendClaim(link, receipt, utr)).state);
       setAsking(false);
     } catch (reason) {
       setError(reason instanceof ApiError ? reason.message : t.failed);
     } finally {
+      sends.current++;
       setBusy(false);
+      refresh();
     }
   }
   const form = asking || state === "missing";

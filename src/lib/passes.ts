@@ -16,8 +16,9 @@ export class RequestError extends Error {
 }
 
 export const MAX_MISSES = 5;
-// Enough to recognise a retry. A pass allows at most 100 limited uses.
-const RECEIPTS = 100;
+// To recognise retries and to let early payers of a busy, unlimited pass send a
+// claim later. Costs about 70 bytes each, so a full record stays near 35 KB.
+const RECEIPTS = 500;
 const CLAIMS = 100;
 
 type Body = Record<string, unknown>;
