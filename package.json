@@ -9,7 +9,7 @@
     "start": "next start",
     "lint": "eslint .",
     "check": "tsc --noEmit",
-    "test": "tsx --test tests/passes.test.ts tests/pass-store.test.ts",
+    "test": "tsx --test tests/passes.test.ts tests/pass-store.test.ts tests/api.test.ts",
     "test:e2e": "playwright test"
   },
   "dependencies": {

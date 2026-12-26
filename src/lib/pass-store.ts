@@ -69,7 +69,9 @@ export async function write(id: string, data: RecordData, etag?: string) {
     await put(name, value, {
       access: "private",
       addRandomSuffix: false,
-      ttlDays: 1,
+      // Cleanup runs at midnight UTC. One day could cut off the claims of a
+      // 24-hour pass, which stay open for 30 minutes after it expires.
+      ttlDays: 2,
       ifMatch: etag,
       contentType: "application/octet-stream",
     });

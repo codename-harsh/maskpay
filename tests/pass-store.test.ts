@@ -12,12 +12,14 @@ delete process.env.BLOB_STORE_ID;
 const text = (size: number) =>
   randomBytes(size).toString("base64url").slice(0, size);
 const files = new Map<string, { value: string; etag: string }>();
+const lifetimes: number[] = [];
 const nameOf = (path: string) => path.slice(path.indexOf("passes/"));
 
 globalThis.fetch = async (input, init) => {
   const url = new URL(String(input));
   const headers = new Headers(init?.headers);
   if (init?.method === "PUT") {
+    lifetimes.push(Number(headers.get("x-ttl-days")));
     const name = nameOf(url.searchParams.get("pathname")!);
     const match = headers.get("x-if-match");
     if (match && files.get(name)?.etag !== match)
@@ -54,4 +56,9 @@ test("a pass with a long note can still be used and revoked", async () => {
       revoked: true,
     });
   }
+});
+test("stored passes outlive the claim window of a 24-hour pass", () => {
+  // Files are deleted at the first midnight UTC after this many days.
+  assert.ok(lifetimes.length > 0);
+  assert.ok(lifetimes.every((days) => days >= 2));
 });
