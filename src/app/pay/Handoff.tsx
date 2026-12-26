@@ -131,19 +131,23 @@ export default function Handoff() {
   async function proceed(event?: FormEvent) {
     event?.preventDefault();
     if (busy || !pass) return;
+    // Another link may open in this tab while the request is running.
+    const mine = receipt.current;
     setBusy(true);
     setError("");
     try {
-      const next = await spendPass(pass, receipt.current, pin);
+      const next = await spendPass(pass, mine, pin);
+      if (receipt.current !== mine) return;
       setUri(next);
-      setUsed(receipt.current);
+      setUsed(mine);
       try {
-        const item: Saved = { receipt: receipt.current, pass };
+        const item: Saved = { receipt: mine, pass };
         sessionStorage.setItem(saved(pass.link.id), JSON.stringify(item));
       } catch {}
       if (/Android|iPhone|iPad/i.test(navigator.userAgent))
         location.href = next;
     } catch (reason) {
+      if (receipt.current !== mine) return;
       if (
         !used &&
         reason instanceof ApiError &&

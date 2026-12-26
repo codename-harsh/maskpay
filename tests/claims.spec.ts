@@ -127,3 +127,48 @@ test("a stalled status check is retried as soon as it times out", async ({
   );
   await payer.close();
 });
+
+test("a receiver who corrects a wrong tap reaches the payer", async ({
+  page,
+  browser,
+}) => {
+  const link = await make(page);
+  const payer = await browser.newPage();
+  await pay(payer, link);
+  await claim(payer, utr);
+  const claims = page.getByRole("region", { name: "Payment claims" });
+  await expect(claims).toContainText(utr, { timeout: 15000 });
+  await claims.getByRole("button", { name: "Not found" }).click();
+  const state = payer.locator(".paid-state");
+  await expect(state).toContainText("could not find", { timeout: 15000 });
+  await claims.getByRole("button", { name: "Money received" }).click();
+  await expect(state).toHaveText("The receiver confirmed your payment.", {
+    timeout: 15000,
+  });
+  await payer.close();
+});
+
+test("switching tabs does not add more status checks", async ({
+  page,
+  browser,
+}) => {
+  const link = await make(page);
+  const payer = await browser.newPage();
+  await pay(payer, link);
+  await claim(payer, utr);
+  await expect(payer.locator(".paid-state")).toContainText("Sent.");
+  let checks = 0;
+  await payer.route("**/api/pass/status", async (route) => {
+    checks++;
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    await route.continue();
+  });
+  // Coming back to the tab several times while one check is still running.
+  await payer.evaluate(() => {
+    for (let i = 0; i < 5; i++)
+      document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await payer.waitForTimeout(3000);
+  expect(checks).toBe(1);
+  await payer.close();
+});

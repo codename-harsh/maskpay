@@ -10,18 +10,32 @@ export class ApiError extends Error {
   }
 }
 export async function request<T>(url: string, body?: unknown): Promise<T> {
-  const response = await fetch(
-    url,
-    body === undefined
-      ? { cache: "no-store" }
-      : {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
-          signal: AbortSignal.timeout(15000),
-        },
-  );
-  const data = await response.json().catch(() => ({}));
+  let response: Response, data;
+  try {
+    response = await fetch(
+      url,
+      body === undefined
+        ? { cache: "no-store" }
+        : {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+            signal: AbortSignal.timeout(15000),
+          },
+    );
+    data = await response.json().catch((reason) => {
+      // A cut-off success must not pass for an empty answer.
+      if (response.ok) throw reason;
+      return {};
+    });
+  } catch (reason) {
+    const error = Error(
+      "Couldn’t reach MaskPay. Check your connection and try again.",
+    );
+    // Callers tell a timeout from other failures by name.
+    if (reason instanceof Error) error.name = reason.name;
+    throw error;
+  }
   if (!response.ok)
     throw new ApiError(data.error || "Please try again.", response.status);
   return data;

@@ -58,22 +58,27 @@ export default function Paid({
   useEffect(() => {
     if (state === "received") return;
     let disposed = false;
+    let pending = false;
     let next: ReturnType<typeof setTimeout>;
     async function check() {
+      // Returning to the tab must not start a second loop beside this one.
+      if (pending || document.hidden || disposed) return;
       clearTimeout(next);
-      if (document.hidden || disposed) return;
+      pending = true;
       let wait = 8000;
       try {
         const now = await claimState(link, receipt);
         if (disposed) return;
         if (now.state) setState(now.state);
-        if (now.state !== "waiting") return;
+        // "Not found" can still be corrected, so keep asking.
+        if (!now.state || now.state === "received") return;
       } catch (reason) {
         if (reason instanceof ApiError && [404, 410].includes(reason.status))
           return;
         // A stalled request already used up the wait, so ask again at once.
-        if (reason instanceof DOMException && reason.name === "TimeoutError")
-          wait = 0;
+        if (reason instanceof Error && reason.name === "TimeoutError") wait = 0;
+      } finally {
+        pending = false;
       }
       if (!disposed) next = setTimeout(check, wait);
     }
