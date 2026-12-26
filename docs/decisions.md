@@ -28,6 +28,13 @@
 - **Rejected:** Vercel Firewall, which gives a free project one rule and counts each region separately. Counting in Blob, which has no atomic add and needs retries under load.
 - **Cost:** one more service and a network call on each counted request. If Redis is down, only the limit on each instance is left. A fixed window lets through up to twice the limit around its edge.
 
+## Leave a dead connection by changing credentials mode
+
+- **Context:** when a network link dropped silently, the browser sent every retry down the same dead HTTP/2 connection. The studio missed updates for 45 seconds in a test.
+- **Choice:** after a timeout, requests switch between `same-origin` and `omit`. Browsers keep these on separate connections, so the retry opens a new one. See `src/lib/browser.ts`.
+- **Rejected:** only retrying sooner, which was tried and stalled again on the same connection.
+- **Cost:** it relies on how browsers pool connections and was only measured in Chromium. The API must never depend on cookies.
+
 ## A UTR is a claim, not proof
 
 - **Context:** receivers want to match a payment to a pass, but a 12-digit number is easy to invent.

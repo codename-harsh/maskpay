@@ -161,6 +161,20 @@ test("loading a template without a code clears the code from the last draft", as
 test("a stalled status request does not leave the studio blind", async ({
   page,
 }) => {
+  // Browsers keep these two modes on separate connections, so the retry must
+  // change mode to get off a dead one.
+  const modes: (string | undefined)[] = [];
+  await page.exposeFunction("sawMode", (mode?: string) => modes.push(mode));
+  await page.addInitScript(() => {
+    const real = window.fetch;
+    window.fetch = (url, init) => {
+      if (String(url).endsWith("/events"))
+        (window as unknown as { sawMode: (m?: string) => void }).sawMode(
+          init?.credentials,
+        );
+      return real(url, init);
+    };
+  });
   const sent: number[] = [];
   await page.route("**/api/pass/events", async (route) => {
     sent.push(Date.now());
@@ -172,5 +186,6 @@ test("a stalled status request does not leave the studio blind", async ({
   await expect(page.locator(".pass-status")).toHaveText("Live");
   await expect.poll(() => sent.length, { timeout: 40000 }).toBe(3);
   expect(sent[2] - sent[1]).toBeLessThan(8000);
+  expect(modes.slice(0, 3)).toEqual(["same-origin", "same-origin", "omit"]);
   await expect(page.locator(".pass-status")).toHaveText("Live");
 });

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { currentRoute, leaveRoute } from "@/lib/browser";
 import type { Claim } from "@/lib/claims";
 import type { ManagedPass } from "@/lib/pass-client";
 import { proof } from "@/lib/seal";
@@ -68,6 +69,7 @@ export function usePassStatus(pass: ManagedPass | null, interval = 6000) {
       // Replies take well under a second. Give up early once, then allow for a
       // slow network, or it could never finish a request.
       let stalled = false;
+      const credentials = currentRoute();
       const timeout = setTimeout(
         () => {
           stalled = true;
@@ -84,6 +86,7 @@ export function usePassStatus(pass: ManagedPass | null, interval = 6000) {
             proof: await proof({ id, key }),
             ownerKey,
           }),
+          credentials,
           signal: controller.signal,
           cache: "no-store",
         });
@@ -128,6 +131,7 @@ export function usePassStatus(pass: ManagedPass | null, interval = 6000) {
       } catch {
         if (disposed) return;
         failures++;
+        if (stalled) leaveRoute(credentials);
         setState((s) => ({ ...s, sync: "retrying" }));
       } finally {
         clearTimeout(timeout);

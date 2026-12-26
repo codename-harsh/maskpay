@@ -9,7 +9,19 @@ export class ApiError extends Error {
     super(message);
   }
 }
+// A phone or Wi-Fi link can drop a connection without telling the browser, which
+// then sends every retry down the same dead one. Browsers keep requests with and
+// without credentials on separate connections, so switching mode after a stall
+// gets a new one. No request here needs cookies.
+let route: RequestCredentials = "same-origin";
+export const currentRoute = () => route;
+/** Pass the route that stalled, so two stalls at once do not switch it back. */
+export function leaveRoute(stalled: RequestCredentials) {
+  if (route === stalled) route = stalled === "omit" ? "same-origin" : "omit";
+}
+
 export async function request<T>(url: string, body?: unknown): Promise<T> {
+  const credentials = currentRoute();
   let response: Response, data;
   try {
     response = await fetch(
@@ -20,6 +32,7 @@ export async function request<T>(url: string, body?: unknown): Promise<T> {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(body),
+            credentials,
             signal: AbortSignal.timeout(15000),
           },
     );
@@ -34,6 +47,7 @@ export async function request<T>(url: string, body?: unknown): Promise<T> {
     );
     // Callers tell a timeout from other failures by name.
     if (reason instanceof Error) error.name = reason.name;
+    if (error.name === "TimeoutError") leaveRoute(credentials);
     throw error;
   }
   if (!response.ok)
