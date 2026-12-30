@@ -42,11 +42,18 @@
 - **Rejected:** showing "paid" as soon as a UTR is entered, which would help fraud. A payment gateway, which needs a merchant account for each receiver.
 - **Cost:** checking is manual. Repeats are flagged only in the browser that confirmed the first one.
 
+## Store records in Redis instead of Blob
+
+- **Context:** the free Blob plan allows 2,000 writes in 30 days, and setting an expiry counts as a second write. That is about 1,000 saves. On 2026-12-30 the limit was used up, and every pass and room stopped working.
+- **Choice:** the Redis database already used for request limits, with 500,000 free commands a month. One script compares the version and writes, so two writers cannot overwrite each other. Records expire on their own. See `src/lib/store.ts`.
+- **Rejected:** a paid Blob plan. Postgres, which fits but adds a service, a schema and a cleanup job. Waiting 30 days for the limit to reset.
+- **Cost:** open pages use the same quota when they poll, so a page that nobody touched for five minutes asks less often. Requests over the quota fail. Records in Blob were not moved, because it refused reads.
+
 ## Keep a split room in one record
 
 - **Context:** up to 20 friends change the same room, sometimes at the same moment.
 - **Choice:** one encrypted record with a seat per name and conditional writes. Each friend writes once per step, so 25 tries always get through. See `src/lib/rooms.ts`.
-- **Rejected:** Redis, which updates one seat easily but would become a second place that must not lose data. One file per seat, which avoids clashes but needs up to 20 reads per check.
+- **Rejected:** one Redis field per seat, which avoids clashes but would show the server's store which seats are taken. One record per seat, which needs up to 20 reads per check.
 - **Cost:** with 20 people at once, the slowest request took 5.9 s in a simulation with 60 to 180 ms per storage call. The first person to pick a name holds it, so the creator must sort out a wrong pick.
 
 ## Keep 500 receipts on a pass

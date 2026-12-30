@@ -111,7 +111,7 @@ export async function access(action: Action, body: Body) {
     const entry = await read(id);
     if (!entry || !matches(proof, entry.data.proofHash))
       throw new RequestError("This pass is no longer available.", 410);
-    const { data, etag } = entry;
+    const { data, version } = entry;
     if (data.revoked)
       throw new RequestError("The creator revoked this pass.", 410);
     const grace = lateActions.includes(action) ? CLAIM_GRACE : 0;
@@ -150,7 +150,7 @@ export async function access(action: Action, body: Body) {
         const claims = data.claims.map((c) =>
           c === claim ? { ...c, state } : c,
         );
-        if (!(await write(id, { ...data, claims }, etag))) continue;
+        if (!(await write(id, { ...data, claims }, version))) continue;
         return { state };
       }
       if (action === "revoke") {
@@ -163,7 +163,7 @@ export async function access(action: Action, body: Body) {
           pinHash: "",
           claims: [],
         };
-        if (!(await write(id, next, etag))) continue;
+        if (!(await write(id, next, version))) continue;
         return { revoked: true };
       }
       const next: RecordData = {
@@ -179,7 +179,7 @@ export async function access(action: Action, body: Body) {
         // Sealed with the old key, so the new link could not open them.
         claims: [],
       };
-      if (!(await write(id, next, etag))) continue;
+      if (!(await write(id, next, version))) continue;
       return limits(next);
     }
 
@@ -210,7 +210,7 @@ export async function access(action: Action, body: Body) {
         state: "waiting" as const,
       };
       const claims = [...data.claims.filter((c) => c !== claim), next];
-      if (!(await write(id, { ...data, claims }, etag))) continue;
+      if (!(await write(id, { ...data, claims }, version))) continue;
       return { state: next.state };
     }
     if (used) return { vpa: data.vpa };
@@ -229,7 +229,7 @@ export async function access(action: Action, body: Body) {
       if (typeof body.pin !== "string" || !matches(body.pin, data.pinHash)) {
         // Count the miss first, so parallel guesses cannot skip the lock.
         const next = { ...data, misses: data.misses + 1 };
-        if (!(await write(id, next, etag))) continue;
+        if (!(await write(id, next, version))) continue;
         const left = MAX_MISSES - next.misses;
         throw new RequestError(
           left
@@ -244,7 +244,7 @@ export async function access(action: Action, body: Body) {
       uses: data.uses + 1,
       receipts: [...data.receipts, receipt].slice(-RECEIPTS),
     };
-    if (!(await write(id, next, etag))) continue;
+    if (!(await write(id, next, version))) continue;
     if (data.expires <= Date.now())
       throw new RequestError("This pass has expired.", 410);
     return { vpa: data.vpa };

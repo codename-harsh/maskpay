@@ -1,5 +1,6 @@
 import { limit, redis } from "./limiter";
 import { RequestError } from "./passes";
+import { redisLogin, StoreError } from "./redis";
 
 const traffic = new Map<string, { until: number; count: number }>();
 // Per minute and per address. Status polling has its own, larger allowance so a
@@ -20,11 +21,11 @@ const polled = ["events", "status", "room/manage", "room/view"];
 
 /** Null until a store is connected. The guard on each instance still works. */
 function sharedCounter() {
-  const url = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;
-  const token =
-    process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
+  const login = redisLogin();
   const secret = process.env.ENCRYPTION_MASTER_KEY?.trim();
-  return url && token && secret ? { store: redis(url, token), secret } : null;
+  return login && secret
+    ? { store: redis(login.url, login.token), secret }
+    : null;
 }
 const refuse = (seconds: number) =>
   new RequestError("Too many requests. Try again in a minute.", 429, seconds);
@@ -103,7 +104,12 @@ export async function handle(
       );
     console.error(
       "Pass service unavailable",
-      error instanceof Error ? error.name : "unknown",
+      // The store's reason holds no user data. Other messages might.
+      error instanceof StoreError
+        ? error.message
+        : error instanceof Error
+          ? error.name
+          : "unknown",
     );
     return Response.json(
       { error: "Couldn’t reach the pass service. Please try again." },

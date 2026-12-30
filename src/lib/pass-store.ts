@@ -21,12 +21,7 @@ const place = (id: string): Place => ({ folder: "passes", id, scope: id });
 
 export const read = (id: string) => load<RecordData>(place(id));
 // The read version is required on updates, including revoke and rotate.
-export const write = (id: string, data: RecordData, etag?: string) =>
-  save(
-    place(id),
-    data,
-    // Cleanup runs at midnight UTC. One day could cut off the claims of a
-    // 24-hour pass, which stay open for 30 minutes after it expires.
-    { expires: data.expires + CLAIM_GRACE, ttlDays: 2 },
-    etag,
-  );
+// Claims stay open for a while after a pass expires. The extra day lets an old
+// link say "expired" instead of "not available".
+export const write = (id: string, data: RecordData, version?: string) =>
+  save(place(id), data, data.expires + CLAIM_GRACE + 86400000, version);

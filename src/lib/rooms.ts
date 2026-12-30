@@ -30,11 +30,9 @@ const place = (id: string): Place => ({
   id,
   scope: "rooms/" + id,
 });
-const write = (id: string, room: Room, etag?: string) => {
-  const expires = room.expires + CLAIM_GRACE;
-  const ttlDays = Math.max(1, Math.ceil((expires - Date.now()) / DAY));
-  return save(place(id), room, { expires, ttlDays }, etag);
-};
+// The extra day lets an old link say "ended" instead of "not available".
+const write = (id: string, room: Room, version?: string) =>
+  save(place(id), room, room.expires + CLAIM_GRACE + DAY, version);
 const pause = (retry: number) =>
   new Promise((done) =>
     setTimeout(done, Math.random() * Math.min(400, 25 * 2 ** retry)),
@@ -229,7 +227,7 @@ export async function access(action: Action, body: Body) {
     if (entry.data.expires + CLAIM_GRACE <= Date.now())
       throw new RequestError("This room has ended.", 410);
     const { result, next } = step(action, body, entry.data);
-    if (!next || (await write(id, next, entry.etag))) return result;
+    if (!next || (await write(id, next, entry.version))) return result;
   }
   throw new RequestError("The room is busy. Try again.", 409);
 }

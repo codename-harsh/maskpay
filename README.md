@@ -45,13 +45,13 @@ What this does not do:
 
 ## Architecture
 
-Next.js App Router · React · TypeScript · Web Crypto · private Vercel Blob · Three.js · GSAP · Lenis · Playwright
+Next.js App Router · React · TypeScript · Web Crypto · Upstash Redis · Three.js · GSAP · Lenis · Playwright
 
 ```mermaid
 sequenceDiagram
   participant C as Creator's browser
   participant API as Next.js API
-  participant DB as Private Blob
+  participant DB as Redis
   participant P as Payer's browser
   C->>C: Make id and key, encrypt details
   C->>API: id, proof, two encrypted boxes, limits
@@ -67,7 +67,7 @@ sequenceDiagram
 ```
 
 - **Key in the fragment.** The link is `/pay#id.key`. Browsers do not send the part after `#`, so the key stays out of requests and server logs. HKDF derives separate values for encryption, access and the code. AES-256-GCM binds each box to its id and purpose.
-- **Limits stay on the server.** Expiry, revocation, use limits and code attempts are checked against the server clock. A conditional write with the current ETag stops two requests from spending the last use.
+- **Limits stay on the server.** Expiry, revocation, use limits and code attempts are checked against the server clock. A conditional write with the version that was read stops two requests from spending the last use.
 - **Safe retries.** Each visit has a random receipt. If a reply is lost, repeating the receipt returns the same box and does not spend another use.
 - **Code lockout.** Five wrong codes lock the pass. The count lives in the record, so it holds across server instances.
 - **Payment claims.** The payer's browser encrypts the UTR. Only a visit that spent a use can send a claim, one per use. A decision names the exact submission the receiver saw, so a payer cannot swap the number under it. Claims stay open for 30 minutes after expiry. Switching off or replacing a pass deletes them.
@@ -86,7 +86,7 @@ npm ci
 npm run dev
 ```
 
-Open [localhost:3000](http://localhost:3000). The in-memory store is for one local server process. Restarting it drops all local passes. For multi-process or hosted workloads, connect private storage.
+Open [localhost:3000](http://localhost:3000). The in-memory store is for one local server process. Restarting it drops all local passes. For multi-process or hosted workloads, connect Redis.
 
 ## Checks
 
@@ -105,9 +105,9 @@ The browser suite decodes the downloaded PNG, compares it with the clipboard, op
 
 The Vercel project `maskpay` tracks [`main`](https://github.com/codename-harsh/maskpay/tree/main). Each push triggers a production build for [maskpay-umber.vercel.app](https://maskpay-umber.vercel.app). [GitHub Actions](https://github.com/codename-harsh/maskpay/actions/workflows/checks.yml) runs the test suite independently. Check both results against the same commit when verifying a release.
 
-Connect a **private** Vercel Blob store and configure `BLOB_READ_WRITE_TOKEN` and a random server-only `ENCRYPTION_MASTER_KEY` in the same environment. Generate a key with `openssl rand -hex 32`. Changing the key makes outstanding records unreadable. Keep the same key across deployments that share storage. Vercel deployments fail closed when storage is missing.
+Connect an Upstash Redis database and set `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` and a random server-only `ENCRYPTION_MASTER_KEY`. The names `KV_REST_API_URL` and `KV_REST_API_TOKEN` also work. Generate a key with `openssl rand -hex 32`. Changing the key makes outstanding records unreadable. Deployments fail closed when storage is missing. Turn eviction off, or a full database would drop live passes. Records are named by environment, so preview and production can share a database. They also share its quota.
 
-Each server instance limits requests per address and action. To share those counts between instances, connect an Upstash Redis database and set `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`. The names `KV_REST_API_URL` and `KV_REST_API_TOKEN` also work. Without them, only the limit on each instance applies. Status polling is never counted in Redis. If Redis fails or takes longer than 400 ms, requests are let through.
+Records delete themselves about a day after their claim window closes. The same database counts requests per address and action, so all server instances share one limit. Status polling only counts on its own instance. If counting fails or takes longer than 400 ms, requests are let through.
 
 Before opening a large campaign, monitor storage quotas and test the UPI handoff with your target mobile apps. Never log request bodies, owner keys or complete pass links in analytics.
 

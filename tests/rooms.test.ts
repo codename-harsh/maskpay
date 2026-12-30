@@ -260,3 +260,8 @@ test("names are read from lines or commas, without duplicates", () => {
     /20/,
   );
 });
+test("a page nobody touched for five minutes polls less often", async () => {
+  const { pace } = await import("../src/lib/usePoll");
+  assert.equal(pace(6000, Date.now()), 6000);
+  assert.equal(pace(6000, Date.now() - 6 * 60000), 15000);
+});

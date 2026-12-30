@@ -4,6 +4,7 @@ import {
   createHash,
   randomBytes,
 } from "node:crypto";
+import { redisLogin } from "./redis";
 
 export const secret = () => randomBytes(24).toString("base64url");
 export const hash = (value: string) =>
@@ -14,12 +15,7 @@ function key() {
   const master = process.env.ENCRYPTION_MASTER_KEY?.trim();
   if (master && master.length >= 32)
     return createHash("sha256").update(master).digest();
-  if (
-    process.env.VERCEL ||
-    process.env.BLOB_READ_WRITE_TOKEN ||
-    process.env.BLOB_STORE_ID
-  )
-    throw Error("Missing master key");
+  if (process.env.VERCEL || redisLogin()) throw Error("Missing master key");
   return (local.maskpayLocalKey ??= randomBytes(32));
 }
 export function seal(id: string, data: unknown) {

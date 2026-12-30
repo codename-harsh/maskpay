@@ -3,6 +3,7 @@ import { currentRoute, leaveRoute } from "@/lib/browser";
 import type { Claim } from "@/lib/claims";
 import type { ManagedPass } from "@/lib/pass-client";
 import { proof } from "@/lib/seal";
+import { pace } from "@/lib/usePoll";
 
 export function timer(seconds: number) {
   const parts = [
@@ -46,6 +47,7 @@ export function usePassStatus(pass: ManagedPass | null, interval = 6000) {
     let stopped = false;
     let pending = false;
     let failures = 0;
+    let touched = Date.now();
     let next: ReturnType<typeof setTimeout>;
     let controller: AbortController | undefined;
     const remaining = () =>
@@ -140,12 +142,15 @@ export function usePassStatus(pass: ManagedPass | null, interval = 6000) {
         const wait =
           stalled && failures === 1
             ? 0
-            : Math.min(60000, interval * 2 ** failures);
+            : failures
+              ? Math.min(60000, interval * 2 ** failures)
+              : pace(interval, touched);
         if (!disposed && !stopped && !document.hidden)
           next = setTimeout(refresh, wait);
       }
     }
     function resume() {
+      touched = Date.now();
       clearTimeout(next);
       tick();
       void refresh();
