@@ -1,0 +1,35 @@
+# GitHub emails the owner when a scheduled run fails.
+name: Health
+on:
+  schedule:
+    - cron: "17 * * * *" # Every hour: does storage work?
+    - cron: "47 4 * * *" # Every day: is the monthly quota running out?
+  workflow_dispatch:
+permissions: {}
+jobs:
+  production:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ask production
+        env:
+          URL: https://maskpay-umber.vercel.app/api/health
+          HOURLY: ${{ github.event.schedule == '17 * * * *' }}
+        run: |
+          # Results are kept for a minute, so retries wait longer than that.
+          for try in 1 2 3; do
+            [ "$try" = 1 ] || sleep 65
+            reply=$(curl -s --max-time 20 "$URL" || true)
+            echo "Try $try: ${reply:-no reply}"
+            store=$(jq -r '.store' <<< "$reply" 2>/dev/null || true)
+            quota=$(jq -r '.quota' <<< "$reply" 2>/dev/null || true)
+            [ "$store" = ok ] || continue
+            [ "$HOURLY" = true ] && exit 0
+            [ "$quota" = ok ] && exit 0
+          done
+          if [ "$store" = ok ]; then
+            echo "::error::More than 60% of the monthly Redis quota is used, or it cannot be read. Check usage in Upstash."
+          else
+            echo "::error::Storage is failing. Passes and rooms do not work. Check Upstash and the Vercel logs."
+          fi
+          exit 1

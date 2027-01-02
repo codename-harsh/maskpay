@@ -49,6 +49,13 @@
 - **Rejected:** a paid Blob plan. Postgres, which fits but adds a service, a schema and a cleanup job. Waiting 30 days for the limit to reset.
 - **Cost:** open pages use the same quota when they poll, so a page that nobody touched for five minutes asks less often. Requests over the quota fail. Records in Blob were not moved, because it refused reads.
 
+## Count store usage by sampling, and warn through GitHub
+
+- **Context:** the last quota ran out without a warning, and the site was down until someone tried it.
+- **Choice:** about one in fifty commands adds fifty to a daily count. `/api/health` writes and reads a real record and adds up 31 days. A scheduled GitHub workflow asks it every hour, and GitHub emails when a run fails. The quota is judged once a day, from 60%.
+- **Rejected:** counting every command, which would more than double them. The Upstash management API, which needs another secret that can change the account. A monitoring service, which is one more account.
+- **Cost:** the count is an estimate and starts on the day it was released. GitHub may start runs late, and pauses schedules after 60 days without activity in the repository. Someone who floods the public API can still use up the quota.
+
 ## Keep a split room in one record
 
 - **Context:** up to 20 friends change the same room, sometimes at the same moment.

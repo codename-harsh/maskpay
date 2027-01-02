@@ -12,7 +12,11 @@ const memory = (shared.maskpayPasses ??= new Map<string, Entry>());
 const remote = redisLogin();
 
 /** `scope` is authenticated, so one record cannot stand in for another. */
-export type Place = { folder: "passes" | "rooms"; id: string; scope: string };
+export type Place = {
+  folder: "passes" | "rooms" | "health";
+  id: string;
+  scope: string;
+};
 function path({ folder, id }: Place) {
   if (!remote && process.env.VERCEL) throw Error("Store required");
   // Preview and production share one database but not one encryption key.
@@ -70,6 +74,8 @@ export async function save(
         remote,
         ["EVAL", SAVE, "1", name, version, next + ":" + value, String(expires)],
         PATIENCE,
+        // EVAL, GET and SET.
+        3,
       )) === 1
     );
   for (const [key, entry] of memory)

@@ -109,6 +109,8 @@ Connect an Upstash Redis database and set `UPSTASH_REDIS_REST_URL`, `UPSTASH_RED
 
 Records delete themselves about a day after their claim window closes. The same database counts requests per address and action, so all server instances share one limit. Status polling only counts on its own instance. If counting fails or takes longer than 400 ms, requests are let through.
 
+`GET /api/health` answers `{ "store": "ok" | "down", "quota": "ok" | "high" | "unknown" }`, with status 503 when storage is down. Each instance keeps the answer for a minute. The [Health workflow](https://github.com/codename-harsh/maskpay/actions/workflows/health.yml) asks it every hour and fails when storage is down. Once a day it also fails when over 60% of the free monthly quota is used. The plan size is `QUOTA` in `src/lib/redis.ts`.
+
 Before opening a large campaign, monitor storage quotas and test the UPI handoff with your target mobile apps. Never log request bodies, owner keys or complete pass links in analytics.
 
 ### API

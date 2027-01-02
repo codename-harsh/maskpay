@@ -1,4 +1,5 @@
 import { createHmac } from "node:crypto";
+import { command } from "./redis";
 
 // Request limits shared by every server instance.
 //
@@ -78,22 +79,17 @@ const SCRIPT = [
   "return {count, left}",
 ].join("\n");
 
-/** A Counter on Redis over HTTP, in the format Upstash uses. */
+/** A Counter on Redis. */
 export const redis = (url: string, token: string): Counter => ({
   async hit(key, windowMs) {
-    const response = await fetch(url, {
-      method: "POST",
-      headers: { Authorization: "Bearer " + token },
-      body: JSON.stringify(["EVAL", SCRIPT, "1", key, String(windowMs)]),
-      cache: "no-store",
-      signal: AbortSignal.timeout(PATIENCE),
-    });
-    const { result } = await response.json();
-    if (
-      !response.ok ||
-      !Array.isArray(result) ||
-      !result.every(Number.isFinite)
-    )
+    const result = await command(
+      { url, token },
+      ["EVAL", SCRIPT, "1", key, String(windowMs)],
+      PATIENCE,
+      // EVAL, INCR and PTTL. The first hit of a window adds one more.
+      3,
+    );
+    if (!Array.isArray(result) || !result.every(Number.isFinite))
       throw Error("Unexpected reply from the counter store");
     return { count: result[0], resetsIn: result[1] };
   },
