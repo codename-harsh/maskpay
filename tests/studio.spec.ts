@@ -361,3 +361,26 @@ test("a dropped connection is explained, and a cut-off reply is not a pass", asy
   await expect(alert).toBeVisible();
   await expect(page.locator(".real-qr")).toHaveCount(0);
 });
+test("a new code is uncovered by tiles, or at once with motion off", async ({
+  page,
+}) => {
+  await page.goto("/dashboard");
+  const create = async () => {
+    await page.getByLabel("UPI ID").fill("demo@bank");
+    await page.getByLabel("Display name").fill("River Cafe");
+    await page.getByRole("button", { name: "Create hidden QR" }).click();
+    await expect(page.locator(".real-qr")).toBeVisible();
+  };
+  const cover = page.locator(".uncover rect").last();
+  const gone = "matrix(1, 0, 0, 0, 0, 0)";
+  await create();
+  await expect(cover).toHaveCSS("transform", gone);
+
+  const motion = page.getByRole("button", { name: "Motion on" });
+  await motion.click();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Motion off" })).toBeVisible();
+  await create();
+  await expect(cover).toHaveCSS("animation-name", "none");
+  await expect(cover).toHaveCSS("transform", gone);
+});

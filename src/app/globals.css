@@ -83,6 +83,27 @@ svg.lucide {
   height: 1.15em;
   flex: none;
 }
+.motion {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+}
+/* A single board tile: blue while things move, dark when they do not. */
+.motion i {
+  width: 14px;
+  height: 14px;
+  border-radius: 2px;
+  background: #3a352f;
+  box-shadow: 0 0 0 1px #7a7267;
+  transition:
+    transform 0.25s,
+    background 0.25s;
+}
+.motion[aria-pressed="true"] i {
+  background: var(--glaze);
+  transform: rotateX(180deg);
+}
 .wrap {
   width: min(100% - 2 * var(--edge), 1280px);
   margin-inline: auto;
@@ -190,6 +211,20 @@ svg.lucide {
   transform-origin: bottom;
 }
 @media (max-width: 760px) {
+  /* Only the tile fits. Screen readers still get the words. */
+  .motion {
+    position: relative;
+    width: 44px;
+    justify-content: center;
+  }
+  .motion span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
   .site-footer > div {
     display: grid;
     grid-template-columns: 1fr 1fr;

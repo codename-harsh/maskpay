@@ -4,6 +4,7 @@ import { ApiError } from "@/lib/browser";
 import { claimState, sendClaim } from "@/lib/pass-client";
 import type { Link } from "@/lib/seal";
 import { usePoll } from "@/lib/usePoll";
+import { PaymentTiles } from "@/components/Tiles";
 
 const words = {
   en: {
@@ -93,6 +94,7 @@ export default function Paid({
   const form = asking || state === "missing";
   return (
     <div className="paid" data-state={state || "none"}>
+      <PaymentTiles state={asking && state === "waiting" ? "" : state} />
       <p role="status" className="paid-state">
         {state && !(asking && state === "waiting") ? t[state] : ""}
       </p>

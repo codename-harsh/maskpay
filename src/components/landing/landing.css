@@ -26,27 +26,6 @@
 .nav a:not(.btn, .brand):hover {
   text-decoration: underline;
 }
-.motion {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  min-height: 44px;
-}
-/* A single board tile: blue while things move, dark when they do not. */
-.motion i {
-  width: 14px;
-  height: 14px;
-  border-radius: 2px;
-  background: #3a352f;
-  box-shadow: 0 0 0 1px #7a7267;
-  transition:
-    transform 0.25s,
-    background 0.25s;
-}
-.motion[aria-pressed="true"] i {
-  background: var(--glaze);
-  transform: rotateX(180deg);
-}
 .stage {
   position: sticky;
   top: 0;
@@ -292,13 +271,8 @@
   .nav-end {
     gap: 16px;
   }
-  .nav .btn,
-  .motion span {
+  .nav .btn {
     display: none;
-  }
-  .motion {
-    width: 44px;
-    justify-content: center;
   }
   .shade {
     background: linear-gradient(#0c0b0a00 50%, #0c0b0acc 61%, #0c0b0a 74%);

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Brand, Footer } from "@/components/Brand";
+import MotionSwitch from "@/components/MotionSwitch";
 import Studio from "@/components/studio/Studio";
 import "./studio.css";
 
@@ -12,6 +13,7 @@ export default function Dashboard() {
     <div className="studio">
       <header className="wrap studio-nav">
         <Brand />
+        <MotionSwitch labels={["Motion on", "Motion off"]} />
         <Link href="/#who">Who sees what</Link>
       </header>
       <Studio />

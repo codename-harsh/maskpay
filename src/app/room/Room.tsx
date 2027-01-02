@@ -18,6 +18,7 @@ import {
 import { fromHash, token, type Link } from "@/lib/seal";
 import { rupees } from "@/lib/upi-parser";
 import { usePoll } from "@/lib/usePoll";
+import { PaymentTiles } from "@/components/Tiles";
 
 const words = {
   en: {
@@ -309,6 +310,9 @@ function Seats({ link, t }: { link: Link; t: Words }) {
             )
           )}
           <div className="paid" data-state={mine.state || "none"}>
+            <PaymentTiles
+              state={asking && mine.state === "waiting" ? "" : mine.state}
+            />
             <p role="status" className="paid-state">
               {mine.state && !(asking && mine.state === "waiting")
                 ? t[mine.state]

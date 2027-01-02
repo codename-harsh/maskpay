@@ -1,0 +1,211 @@
+/* Small movements on the working pages. Each one reports a change: a code was
+   made, a count went up, someone confirmed. Nothing moves just to decorate, and
+   every element already rests in its final state, so turning motion off only
+   skips the way there. */
+
+/* A page part that replaces another, such as a form or the loading blocks. */
+.payment section > :not(.waiting),
+.paid form,
+.confirmation,
+.exposed {
+  animation: appear 0.2s ease-out;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+.studio dialog[open] {
+  animation: rise 0.2s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.studio dialog[open]::backdrop {
+  animation: appear 0.2s ease-out;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+/* The ivory half slides to the chosen option. */
+.segments {
+  --count: 2;
+  --chosen: 0;
+  position: relative;
+}
+.segments:has(> :nth-child(3)) {
+  --count: 3;
+}
+.segments:has(> :nth-child(2)[aria-pressed="true"]) {
+  --chosen: 1;
+}
+.segments:has(> :nth-child(3)[aria-pressed="true"]) {
+  --chosen: 2;
+}
+.segments::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(100% / var(--count));
+  background: var(--tile);
+  transform: translateX(calc(100% * var(--chosen)));
+  transition: transform 0.22s cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+.segments button {
+  position: relative;
+  transition: color 0.18s;
+}
+.segments [aria-pressed="true"] {
+  background: none;
+}
+.presets button,
+.names button,
+.studio :is(input, select, textarea) {
+  transition:
+    background-color 0.15s,
+    border-color 0.15s;
+}
+
+/* Blank tiles ripple while the browser encrypts and the server stores. */
+.blank[data-busy="true"] .tile {
+  animation: ripple 1.1s calc(var(--diagonal) * 28ms) infinite;
+}
+@keyframes ripple {
+  0%,
+  45%,
+  100% {
+    fill: #24201c;
+  }
+  20% {
+    fill: #4a4239;
+  }
+}
+/* They then turn over and leave the finished code. The code never moves. */
+.uncover {
+  position: absolute;
+  inset: 12px;
+  width: calc(100% - 24px);
+  height: calc(100% - 24px);
+  pointer-events: none;
+}
+.uncover rect {
+  transform: scaleY(0);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: uncover 0.3s calc(var(--diagonal) * 13ms) backwards
+    cubic-bezier(0.5, 0, 0.3, 1);
+}
+@keyframes uncover {
+  from {
+    fill: #24201c;
+    transform: none;
+  }
+  40% {
+    fill: #cfc5b3;
+    transform: none;
+  }
+}
+
+/* A number that just changed comes up from below. */
+.roll {
+  display: inline-block;
+  animation: roll 0.25s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+@keyframes roll {
+  from {
+    opacity: 0;
+    transform: translateY(0.45em);
+  }
+}
+.usage progress::-webkit-progress-value {
+  transition: inline-size 0.4s ease-out;
+}
+.copied path {
+  stroke-dasharray: 24;
+  animation: tick 0.25s ease-out;
+}
+@keyframes tick {
+  from {
+    stroke-dashoffset: 24;
+  }
+}
+.claims li {
+  animation: arrive 0.28s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+
+/* A row of board tiles for payments: dark is nothing yet, ivory is a claim,
+   orange was not found, blue was confirmed by the receiver. */
+.tiles {
+  display: flex;
+  gap: 3px;
+}
+.tiles i {
+  flex: 1;
+  height: 10px;
+  border-radius: 2px;
+  background: #332e28;
+}
+.tiles [data-state="waiting"] {
+  background: var(--tile);
+  animation: turn 0.4s calc(var(--place) * 45ms) backwards;
+}
+.tiles [data-state="missing"] {
+  background: #ffab85;
+  animation: turn 0.4s backwards;
+}
+.tiles [data-state="received"] {
+  background: var(--glaze);
+  animation: turn-blue 0.4s calc(var(--place) * 45ms) backwards;
+}
+/* The colour changes while the tile is edge-on. */
+@keyframes turn {
+  from,
+  49% {
+    background: #332e28;
+  }
+  50% {
+    transform: scaleY(0);
+  }
+}
+@keyframes turn-blue {
+  from,
+  49% {
+    background: var(--tile);
+  }
+  50% {
+    transform: scaleY(0);
+  }
+}
+/* Waiting for a person takes minutes, so this stays slow and quiet. */
+.tiles.open [data-state="waiting"] {
+  animation: wait-tile 3s calc(var(--place) * 160ms) infinite;
+}
+@keyframes wait-tile {
+  0%,
+  40%,
+  100% {
+    opacity: 1;
+  }
+  20% {
+    opacity: 0.4;
+  }
+}
+
+:root[data-motion="off"] :is(.studio, .payment) :is(*, ::before, ::backdrop) {
+  animation: none !important;
+  transition: none !important;
+}
+/* Payers never saw the switch, so their device decides for them. */
+@media (prefers-reduced-motion: reduce) {
+  .payment :is(*, ::before) {
+    animation: none !important;
+    transition: none !important;
+  }
+}

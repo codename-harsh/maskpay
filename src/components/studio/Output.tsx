@@ -1,10 +1,9 @@
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { timer, usePassStatus } from "./usePassStatus";
 import { QRCodeSVG } from "qrcode.react";
 import {
   Ban,
   Clock3,
-  Copy,
   Download,
   RotateCw,
   Activity,
@@ -23,6 +22,7 @@ import {
 import { passUrl, type ManagedPass } from "@/lib/pass-client";
 import { blocks } from "@/lib/pixels";
 import Claims from "./Claims";
+import CopyIcon from "./CopyIcon";
 
 export type Result = { pass: ManagedPass } | { direct: string };
 
@@ -36,20 +36,50 @@ type Props = {
 };
 const COVER = 71;
 const cover = blocks("########@UPI", COVER);
+const tiles = Array.from({ length: 196 }, (_, i) => {
+  const x = i % 14,
+    y = Math.floor(i / 14);
+  return { x: x * 5.1 + 0.1, y: y * 5.1 + 0.1, diagonal: x + y };
+});
+/** Covers a new code, then turns away tile by tile. See motion.css. */
+const Uncover = () => (
+  <svg className="uncover" viewBox="0 0 71.3 71.3" aria-hidden>
+    {tiles.map(({ x, y, diagonal }, i) => (
+      <rect
+        key={i}
+        x={x - 0.1}
+        y={y - 0.1}
+        width="5.3"
+        height="5.3"
+        style={{ "--diagonal": diagonal } as CSSProperties}
+      />
+    ))}
+  </svg>
+);
 /** The board before a code exists: blank tiles and a covered ID. */
-function Blank({ off = false }) {
+function Blank({ off = false, busy = false }) {
   return (
-    <svg className="blank" viewBox="0 0 71 85" aria-hidden data-off={off}>
-      {Array.from({ length: 196 }, (_, i) => (
+    <svg
+      className="blank"
+      viewBox="0 0 71 85"
+      aria-hidden
+      data-off={off}
+      data-busy={busy}
+    >
+      {tiles.map(({ x, y, diagonal }, i) => (
         <rect
           key={i}
-          x={(i % 14) * 5.1 + 0.1}
-          y={Math.floor(i / 14) * 5.1 + 0.1}
+          x={x}
+          y={y}
           width="4.7"
           height="4.7"
           rx=".5"
           className="tile"
-          style={{ animationDelay: ((i * 37) % 196) * 2 + "ms" }}
+          style={
+            off
+              ? { animationDelay: ((i * 37) % 196) * 2 + "ms" }
+              : ({ "--diagonal": diagonal } as CSSProperties)
+          }
         />
       ))}
       {!off &&
@@ -160,18 +190,21 @@ export default function Output({
       </div>
       <div className="ticket" data-on={!!value && !inactive}>
         {value && !inactive ? (
-          <QRCodeSVG
-            className="real-qr"
-            value={value}
-            marginSize={4}
-            level="M"
-            fgColor="#14120f"
-            bgColor="#efe6d5"
-            size={320}
-            title="Payment QR"
-          />
+          <>
+            <QRCodeSVG
+              className="real-qr"
+              value={value}
+              marginSize={4}
+              level="M"
+              fgColor="#14120f"
+              bgColor="#efe6d5"
+              size={320}
+              title="Payment QR"
+            />
+            <Uncover key={value} />
+          </>
         ) : (
-          <Blank off={!!inactive} />
+          <Blank off={!!inactive} busy={busy && !inactive} />
         )}
         {inactive && (
           <p className="off-note">
@@ -217,9 +250,16 @@ export default function Output({
               {pass ? "Uses" : "Use limit"}
             </span>
             <b data-testid="uses">
-              {pass
-                ? status.uses + " / " + (limit || "∞")
-                : limit || "Unlimited"}
+              {pass ? (
+                <>
+                  <span className="roll" key={status.uses}>
+                    {status.uses}
+                  </span>
+                  {" / " + (limit || "∞")}
+                </>
+              ) : (
+                limit || "Unlimited"
+              )}
             </b>
             {limit ? (
               <progress
@@ -260,7 +300,8 @@ export default function Output({
               <Download size={17} /> Save PNG
             </button>
             <button className="btn light" onClick={() => action("copy")}>
-              <Copy size={17} /> Copy {pass ? "link" : "UPI link"}
+              <CopyIcon done={message.startsWith("Copied")} /> Copy{" "}
+              {pass ? "link" : "UPI link"}
             </button>
           </div>
           <div className="tools">

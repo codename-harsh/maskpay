@@ -1,6 +1,6 @@
 import { useRef, useState, type FormEvent } from "react";
 import { QRCodeSVG } from "qrcode.react";
-import { ArrowLeft, ArrowRight, Copy, MessageSquareText } from "lucide-react";
+import { ArrowLeft, ArrowRight, MessageSquareText } from "lucide-react";
 import { ApiError } from "@/lib/browser";
 import { readNames, ROOM_DAYS, type SeatState } from "@/lib/room";
 import {
@@ -17,7 +17,9 @@ import {
 } from "@/lib/room-client";
 import { rupees, validAmount, validate } from "@/lib/upi-parser";
 import { usePoll } from "@/lib/usePoll";
+import Tiles from "@/components/Tiles";
 import { remember, seen } from "./Claims";
+import CopyIcon from "./CopyIcon";
 
 export type RoomDraft = {
   vpa: string;
@@ -422,6 +424,9 @@ function Board({ room, closed }: { room: ManagedRoom; closed: () => void }) {
             ? `You confirmed ${rupees(sum.received)} of ${rupees(sum.total)} · ${sum.settled} of ${room.names.length}`
             : "Loading…"}
         </p>
+        {!gone && (
+          <Tiles states={room.names.map((_, i) => seats?.[i]?.state ?? "")} />
+        )}
       </div>
       {gone ? (
         <>
@@ -439,7 +444,7 @@ function Board({ room, closed }: { room: ManagedRoom; closed: () => void }) {
               className="btn"
               onClick={() => copy(link, "Link copied. Send it to the group.")}
             >
-              <Copy size={17} /> Copy link
+              <CopyIcon done={notice.startsWith("Link copied")} /> Copy link
             </button>
             <button
               className="btn light"

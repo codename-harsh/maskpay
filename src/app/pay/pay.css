@@ -94,6 +94,9 @@
   font-weight: 650;
   line-height: 1.35;
 }
+.paid .tiles {
+  margin-bottom: 14px;
+}
 .paid-state:not(:empty) {
   margin-bottom: 16px;
 }
@@ -140,10 +143,5 @@
 @keyframes wait {
   to {
     opacity: 0.45;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .waiting i {
-    animation: none;
   }
 }

@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "@fontsource-variable/anek-latin/wdth.css";
 import "@fontsource-variable/anek-devanagari/wght.css";
 import "./globals.css";
+import "./motion.css";
 import Wipe from "@/components/Wipe";
 
 export const viewport: Viewport = { themeColor: "#0c0b0a" };

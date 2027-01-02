@@ -19,8 +19,24 @@ Cobalt blue (`#2b55f5`), like glazed pottery, marks the cover, live passes and m
 
 Each stop holds its text while the camera drifts, then hands over. Headlines enter and leave line by line. Each stop has its own lens and light direction. On larger screens the counter reflects the board, and slow devices drop the reflection first. Below the film, blue covers slide over what each person cannot see, and the footer wordmark assembles from loose tiles.
 
+## Working pages
+
+`src/app/motion.css` holds the small movements of the studio, payer and room pages. Each one reports a change and lasts under 0.7 seconds, except while waiting.
+
+| Moment | Movement |
+| --- | --- |
+| A code is being made | Blank tiles ripple |
+| The code is ready | Tiles turn over in a diagonal and uncover it. The code itself never moves, so it is never distorted |
+| A link is copied | The copy icon becomes a tick |
+| A use is counted | The new number comes up from below |
+| Someone says they paid | Their tile turns ivory. On their phone the row dims slowly until the receiver answers |
+| The receiver confirms | The tile turns blue |
+| A choice between two or three options | The ivory half slides across |
+
+No glow, no bounce and no fading in on scroll. Every element rests in its final state, so turning motion off loses nothing. The studio has the same switch as the landing page. The payer and room pages follow that switch and also the device's reduced motion setting, because payers never see the switch.
+
 ## Stills
 
 `public/board-wide.webp`, `public/board-tall.webp` and `public/maskpay.jpg` are captures of the live scene. Regenerate them after changing the first shot. The two board stills sit under the canvas while it loads and stay when WebGL is missing.
 
-Motion is on by default. This includes devices that ask for reduced motion. The header button turns it off on any screen size and is remembered.
+Motion is on by default. On the landing page and in the studio this includes devices that ask for reduced motion. The header button turns it off on any screen size and is remembered.

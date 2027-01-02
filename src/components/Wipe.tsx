@@ -2,22 +2,22 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
+import { useMotion } from "@/lib/motion";
 
 /** A row of tiles turns over between pages. Never on the first load. */
 export default function Wipe() {
   const path = usePathname();
   const previous = useRef(path);
   const row = useRef<HTMLDivElement>(null);
+  const motion = useMotion();
+  // motion.css reads this.
+  useEffect(() => {
+    document.documentElement.dataset.motion = motion ? "on" : "off";
+  }, [motion]);
   useEffect(() => {
     if (previous.current === path) return;
     previous.current = path;
-    let still = false;
-    try {
-      still = localStorage.getItem("maskpay_motion") === "off";
-    } catch {
-      /* No storage, no saved choice. */
-    }
-    if (still) return;
+    if (!motion) return;
     Array.from(row.current!.children).forEach((tile, i) =>
       tile.animate(
         [
@@ -33,7 +33,7 @@ export default function Wipe() {
         },
       ),
     );
-  }, [path]);
+  }, [path, motion]);
   return (
     <div className="wipe" ref={row} aria-hidden>
       {Array.from({ length: 12 }, (_, i) => (
