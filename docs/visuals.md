@@ -35,6 +35,10 @@ Each stop holds its text while the camera drifts, then hands over. Headlines ent
 
 No glow, no bounce and no fading in on scroll. Every element rests in its final state, so turning motion off loses nothing. The studio has the same switch as the landing page. The payer and room pages follow that switch and also the device's reduced motion setting, because payers never see the switch.
 
+## Wrong address and crashes
+
+The 404 page shows 404 on the board with the middle covered in blue. Crash pages have no picture, because the one thing to read is whether to pay again. They warn in English and Hindi and never show the error itself.
+
 ## Stills
 
 `public/board-wide.webp`, `public/board-tall.webp` and `public/maskpay.jpg` are captures of the live scene. Regenerate them after changing the first shot. The two board stills sit under the canvas while it loads and stay when WebGL is missing.

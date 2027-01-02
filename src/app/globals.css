@@ -164,6 +164,43 @@ svg.lucide {
   padding-inline: 16px;
   font-size: 16px;
 }
+/* Pages for a wrong address or a crash. */
+.stopped {
+  min-height: 100svh;
+  padding-block: 26px 60px;
+}
+.stopped section {
+  display: grid;
+  gap: 20px;
+  max-width: 620px;
+  margin-top: clamp(50px, 13vh, 130px);
+}
+.stopped section > svg {
+  width: min(100%, 340px);
+  margin-bottom: 22px;
+}
+.stopped [data-tile="0"] {
+  fill: #1c1916;
+}
+.stopped [data-tile="1"] {
+  fill: var(--tile);
+}
+.stopped [data-tile="2"] {
+  fill: var(--glaze);
+}
+.stopped h1 {
+  font-size: clamp(50px, 9vw, 84px);
+}
+.stopped p {
+  max-width: 34em;
+  color: #cfc7ba;
+}
+.stopped section > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 12px;
+}
 .site-footer {
   padding: clamp(60px, 9vw, 130px) 0 34px;
 }
