@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { moreOptions } from "./studio";
 
 const utr = "412345678901";
 async function make(page: Page, limit = "1") {
@@ -6,6 +7,7 @@ async function make(page: Page, limit = "1") {
   await page.getByLabel("UPI ID").fill("demo@bank");
   await page.getByLabel("Display name").fill("River Cafe");
   await page.getByLabel("Amount (₹)").fill("60");
+  await moreOptions(page);
   await page.getByLabel("Use limit").selectOption(limit);
   await page.getByRole("button", { name: "Create hidden QR" }).click();
   await expect(page.locator(".real-qr")).toBeVisible();

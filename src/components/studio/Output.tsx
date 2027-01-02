@@ -179,6 +179,7 @@ export default function Output({
     <aside
       className="output"
       data-state={label}
+      data-busy={busy}
       id="output"
       aria-label="Pass preview"
     >

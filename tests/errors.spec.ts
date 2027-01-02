@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { saved } from "./studio";
 
 /** Breaks the page from inside, when it starts to listen for `event`. */
 const crash = (page: Page, event: string, times: number) =>
@@ -60,7 +61,7 @@ test("a crash in the studio recovers, with saved profiles intact", async ({
   await expect(stopped(page)).toBeVisible();
   await expect(page.getByText("already shared are not affected")).toBeVisible();
   await page.getByRole("button", { name: "Load again" }).click();
-  await page.getByRole("button", { name: "Profiles" }).click();
+  await saved(page, "Profiles");
   await expect(page.getByText("Demo", { exact: true })).toBeVisible();
 });
 test("a crash in the layout still gets a styled page", async ({ page }) => {

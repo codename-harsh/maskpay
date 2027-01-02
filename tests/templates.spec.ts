@@ -1,10 +1,12 @@
 import { test, expect, type Page } from "@playwright/test";
+import { moreOptions, saved } from "./studio";
 
 async function fill(page: Page) {
   await page.goto("/dashboard");
   await page.getByLabel("UPI ID").fill("sample@upi");
   await page.getByLabel("Display name").fill("River Cafe");
   await page.getByLabel("Amount (₹)").fill("60");
+  await moreOptions(page);
   await page.getByLabel("Note", { exact: true }).fill("Lunch");
   await page.getByLabel("Use limit").selectOption("2");
   await page.getByLabel("Expires in").selectOption("5");
@@ -54,7 +56,7 @@ test("save, repeat with a fresh pass, edit and delete a local template", async (
       },
     },
   ]);
-  await page.getByRole("button", { name: "Templates", exact: true }).click();
+  await saved(page, "Templates");
   await page.getByRole("button", { name: "Load draft" }).click();
   await expect(page.locator(".real-qr")).toHaveCount(0);
   await page.getByLabel("Amount (₹)").fill("70");
@@ -64,7 +66,7 @@ test("save, repeat with a fresh pass, edit and delete a local template", async (
   await expect(page.getByLabel("Template name")).toHaveValue("Canteen");
   await page.getByRole("button", { name: "Update template" }).click();
   await expect(quick).toContainText("₹70");
-  await page.getByRole("button", { name: "Templates", exact: true }).click();
+  await saved(page, "Templates");
   await page.getByRole("button", { name: "Delete template Canteen" }).click();
   await page.getByRole("button", { name: "Confirm delete" }).click();
   await page.reload();
@@ -153,8 +155,9 @@ test("loading a template without a code clears the code from the last draft", as
   });
   await page.reload();
   const code = page.getByLabel(/Ask for a 4-digit code/);
+  await moreOptions(page);
   await code.check();
-  await page.getByRole("button", { name: "Templates", exact: true }).click();
+  await saved(page, "Templates");
   await page.getByRole("button", { name: "Load draft" }).click();
   await expect(code).not.toBeChecked();
 });

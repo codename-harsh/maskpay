@@ -1,4 +1,5 @@
 import { test, expect, type Browser, type Page } from "@playwright/test";
+import { saved } from "./studio";
 
 const utr = "412345678901";
 async function make(page: Page, names = "Aman\nRiya, Zoya") {
@@ -233,7 +234,7 @@ test("closing a room, or erasing everything, stops the link", async ({
   await expect(
     page.getByRole("button", { name: "Split rooms (1)" }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Erase my data" }).click();
+  await saved(page, "Erase my data");
   await expect(page.getByRole("dialog")).toContainText("1 split room");
   await page.getByRole("button", { name: "Switch off and erase" }).click();
   await expect(page.locator(".notice").first()).toContainText("erased");

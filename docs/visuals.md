@@ -35,6 +35,10 @@ Each stop holds its text while the camera drifts, then hands over. Headlines ent
 
 No glow, no bounce and no fading in on scroll. Every element rests in its final state, so turning motion off loses nothing. The studio has the same switch as the landing page. The payer and room pages follow that switch and also the device's reduced motion setting, because payers never see the switch.
 
+## Studio layout
+
+The form shows only what most QRs need: type, old QR, ID, name and amount. Expiry, use limit, code and note are folded under More options, and its second line says what is set, so a folded choice is never a hidden one. Templates, profiles and erasing sit in the Saved menu. Below 860 px the empty preview is left out, and creating a code scrolls to it, or to the reason when it fails.
+
 ## Wrong address and crashes
 
 The 404 page shows 404 on the board with the middle covered in blue. Crash pages have no picture, because the one thing to read is whether to pay again. They warn in English and Hindi and never show the error itself.

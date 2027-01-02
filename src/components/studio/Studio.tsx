@@ -4,6 +4,7 @@ import {
   ArrowRight,
   Bookmark,
   BookmarkPlus,
+  ChevronDown,
   LayoutTemplate,
   Zap,
   FileUp,
@@ -46,6 +47,7 @@ import {
   type Template,
 } from "./Templates";
 import Recent from "./Recent";
+import Menu from "./Menu";
 import { utrsKey } from "./Claims";
 import { CLAIM_GRACE } from "@/lib/claims";
 
@@ -69,6 +71,21 @@ const initial: Settings = {
   limit: 0,
   pin: false,
 };
+const lifetimes: [number, string][] = [
+  [5, "5 minutes"],
+  [15, "15 minutes"],
+  [30, "30 minutes"],
+  [60, "1 hour"],
+  [360, "6 hours"],
+  [1440, "24 hours"],
+];
+// The width where the QR moves below the form, as in studio.css.
+const stacked = () => innerWidth <= 860;
+/** Waits a frame, so what React has just shown can be scrolled to. */
+const reveal = (selector: string, block: ScrollLogicalPosition) =>
+  requestAnimationFrame(() =>
+    document.querySelector(selector)?.scrollIntoView({ block }),
+  );
 function readList<T>(key: string): T[] {
   const list = JSON.parse(localStorage.getItem(key) || "[]");
   return Array.isArray(list) ? list : [];
@@ -230,7 +247,7 @@ export default function Studio() {
     setEditing(null);
     update(payment);
     setExposed(found);
-    setMessage("QR read on this device. Check the name and amount below.");
+    setMessage("QR read on this device. Check the name and amount.");
   }
   async function upload(file?: File) {
     if (!file || busy) return;
@@ -255,11 +272,7 @@ export default function Studio() {
   function show(value: Result) {
     setRevoked(false);
     setResult(value);
-    requestAnimationFrame(() =>
-      document
-        .getElementById("output")
-        ?.scrollIntoView({ block: innerWidth <= 760 ? "start" : "nearest" }),
-    );
+    reveal("#output", stacked() ? "start" : "nearest");
   }
   async function generate(source = draft, plain = direct) {
     if (busy) return;
@@ -275,6 +288,7 @@ export default function Studio() {
     if (problem) return;
     setDraft(settings);
     setBusy(true);
+    if (stacked()) reveal("#output", "start");
     try {
       if (plain) {
         show({
@@ -290,6 +304,7 @@ export default function Studio() {
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Please try again.");
+      reveal(".workspace .error", "center");
     } finally {
       setBusy(false);
     }
@@ -361,6 +376,22 @@ export default function Studio() {
       dialog.current?.close();
     }
   }
+  const limit = draft.limit
+    ? draft.limit + (draft.limit === 1 ? " use" : " uses")
+    : "Unlimited uses";
+  // What is set stays readable while the options are folded.
+  const chosen = [
+    ...(direct
+      ? []
+      : [
+          lifetimes.find(([n]) => n === draft.minutes)?.[1],
+          limit,
+          draft.pin && "4-digit code",
+        ]),
+    draft.note || (direct && "Add a note"),
+  ]
+    .filter(Boolean)
+    .join(" · ");
   return (
     <main
       className="workbench"
@@ -375,12 +406,6 @@ export default function Studio() {
       <div className="studio-heading">
         <h1>Make a QR</h1>
         <div>
-          <button disabled={busy} onClick={() => open("Templates")}>
-            <LayoutTemplate /> Templates
-          </button>
-          <button disabled={busy} onClick={() => open("Profiles")}>
-            <Users /> Profiles
-          </button>
           <button disabled={busy} onClick={() => open("Recent passes")}>
             <History /> Recent passes{" "}
             {history.length > 0 && "(" + history.length + ")"}
@@ -388,9 +413,17 @@ export default function Studio() {
           <button disabled={busy} onClick={() => open("Split rooms")}>
             <SplitSquareHorizontal /> Split rooms {rooms > 0 && `(${rooms})`}
           </button>
-          <button disabled={busy} onClick={() => open("Privacy")}>
-            <Trash2 /> Erase my data
-          </button>
+          <Menu label="Saved">
+            <button disabled={busy} onClick={() => open("Templates")}>
+              <LayoutTemplate /> Templates
+            </button>
+            <button disabled={busy} onClick={() => open("Profiles")}>
+              <Users /> Profiles
+            </button>
+            <button disabled={busy} onClick={() => open("Privacy")}>
+              <Trash2 /> Erase my data
+            </button>
+          </Menu>
         </div>
       </div>
       {templates.length > 0 && (
@@ -484,10 +517,9 @@ export default function Studio() {
                 <FileUp size={22} />
               </span>
               <span>
-                <b>Upload a UPI QR</b> or drop it here
-                <small>
-                  PNG, JPG or WebP. The image never leaves this device.
-                </small>
+                <b>Upload a UPI QR</b>
+                <span className="by-mouse"> or drop it here</span>
+                <small>The image never leaves this device.</small>
               </span>
             </button>
             {exposed && exposed.found.length > 0 && (
@@ -506,7 +538,7 @@ export default function Studio() {
                 </dl>
               </div>
             )}
-            <div className="pair">
+            <div className="pair identity">
               <label>
                 UPI ID
                 <input
@@ -541,6 +573,121 @@ export default function Studio() {
                 everyone who scans.
               </p>
             )}
+            <div className="amount">
+              <label>
+                Amount (₹)
+                <input
+                  inputMode="decimal"
+                  maxLength={10}
+                  placeholder="Any amount"
+                  value={draft.amount}
+                  onChange={(e) => update({ amount: e.target.value })}
+                />
+              </label>
+              <button type="button" onClick={() => open("Split bill")}>
+                <SplitSquareHorizontal />
+                Split bill
+              </button>
+            </div>
+            <div className="presets">
+              {[100, 250, 500, 1000].map((n) => (
+                <button
+                  type="button"
+                  key={n}
+                  aria-pressed={String(n) === draft.amount}
+                  onClick={() => update({ amount: String(n) })}
+                >
+                  ₹{n}
+                </button>
+              ))}
+            </div>
+            <details className="options">
+              <summary>
+                <span>
+                  More options
+                  <small>{chosen}</small>
+                </span>
+                <ChevronDown aria-hidden />
+              </summary>
+              <div className="stack">
+                {!direct && (
+                  <div className="pair">
+                    <label>
+                      Expires in
+                      <select
+                        value={draft.minutes}
+                        onChange={(e) =>
+                          update({ minutes: Number(e.target.value) })
+                        }
+                      >
+                        {lifetimes.map(([n, t]) => (
+                          <option value={n} key={n}>
+                            {t}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      Use limit
+                      <select
+                        value={draft.limit}
+                        onChange={(e) =>
+                          update({ limit: Number(e.target.value) })
+                        }
+                      >
+                        {Array.from({ length: 101 }, (_, i) => (
+                          <option key={i} value={i}>
+                            {i === 0
+                              ? "Unlimited"
+                              : i === 1
+                                ? "Single use"
+                                : i + " uses"}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+                )}
+                {!direct && (
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={!!draft.pin}
+                      onChange={(e) => update({ pin: e.target.checked })}
+                    />
+                    <span>
+                      Ask for a 4-digit code
+                      <small>
+                        Useful if the QR may be forwarded. Five wrong tries lock
+                        it.
+                      </small>
+                    </span>
+                  </label>
+                )}
+                <label>
+                  Note
+                  <input
+                    maxLength={80}
+                    value={draft.note}
+                    placeholder="Optional"
+                    onChange={(e) => update({ note: e.target.value })}
+                  />
+                </label>
+              </div>
+            </details>
+            <p className="guidance">
+              {direct
+                ? "Anyone scanning this QR can see your UPI ID. Direct codes cannot expire or be revoked."
+                : "Encrypted in this browser. The payer gets your UPI ID only after they continue."}
+            </p>
+            <button className="btn submit">
+              {busy
+                ? "Working…"
+                : direct
+                  ? "Create direct QR"
+                  : "Create hidden QR"}{" "}
+              <ArrowRight size={19} />
+            </button>
             <div className="quick">
               <button
                 type="button"
@@ -567,128 +714,10 @@ export default function Studio() {
                 }}
               >
                 <Bookmark />
-                {editing ? "Update profile" : "Save profile locally"}
-              </button>
-              <button type="button" onClick={() => open("Split bill")}>
-                <SplitSquareHorizontal />
-                Split bill
-              </button>
-            </div>
-            {message && (
-              <div role="status" className="notice">
-                {message}
-              </div>
-            )}
-            <div className="pair">
-              <label>
-                Amount (₹)
-                <input
-                  inputMode="decimal"
-                  maxLength={10}
-                  placeholder="Any amount"
-                  value={draft.amount}
-                  onChange={(e) => update({ amount: e.target.value })}
-                />
-              </label>
-              <label>
-                Note
-                <input
-                  maxLength={80}
-                  value={draft.note}
-                  placeholder="Optional"
-                  onChange={(e) => update({ note: e.target.value })}
-                />
-              </label>
-            </div>
-            <div className="presets">
-              {[100, 250, 500, 1000].map((n) => (
-                <button
-                  type="button"
-                  key={n}
-                  aria-pressed={String(n) === draft.amount}
-                  onClick={() => update({ amount: String(n) })}
-                >
-                  ₹{n}
-                </button>
-              ))}
-            </div>
-            {!direct && (
-              <div className="pair">
-                <label>
-                  Expires in
-                  <select
-                    value={draft.minutes}
-                    onChange={(e) =>
-                      update({ minutes: Number(e.target.value) })
-                    }
-                  >
-                    {[
-                      [5, "5 minutes"],
-                      [15, "15 minutes"],
-                      [30, "30 minutes"],
-                      [60, "1 hour"],
-                      [360, "6 hours"],
-                      [1440, "24 hours"],
-                    ].map(([n, t]) => (
-                      <option value={n} key={n}>
-                        {t}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  Use limit
-                  <select
-                    value={draft.limit}
-                    onChange={(e) => update({ limit: Number(e.target.value) })}
-                  >
-                    {Array.from({ length: 101 }, (_, i) => (
-                      <option key={i} value={i}>
-                        {i === 0
-                          ? "Unlimited"
-                          : i === 1
-                            ? "Single use"
-                            : i + " uses"}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-            )}
-            {!direct && (
-              <label className="check">
-                <input
-                  type="checkbox"
-                  checked={!!draft.pin}
-                  onChange={(e) => update({ pin: e.target.checked })}
-                />
-                <span>
-                  Ask for a 4-digit code
-                  <small>
-                    Useful if the QR may be forwarded. Five wrong tries lock it.
-                  </small>
-                </span>
-              </label>
-            )}
-            <p className="guidance">
-              {direct
-                ? "Anyone scanning this QR can see your UPI ID. Direct codes cannot expire or be revoked."
-                : "Your details are locked in this browser before they are sent. The payer gets your UPI ID only after they continue."}
-            </p>
-            <div className="create-actions">
-              <button className="btn submit">
-                {busy
-                  ? "Working…"
-                  : direct
-                    ? "Create direct QR"
-                    : "Create hidden QR"}{" "}
-                <ArrowRight size={19} />
+                {editing ? "Update profile" : "Save profile"}
               </button>
               <button
                 type="button"
-                className="btn light save-template"
-                title="Save template"
-                aria-label="Save template"
                 onClick={() => {
                   const problem = validate(draft);
                   if (problem) {
@@ -699,10 +728,15 @@ export default function Studio() {
                   open("Templates", true);
                 }}
               >
-                <BookmarkPlus size={19} />
-                <span>Save template</span>
+                <BookmarkPlus />
+                Save template
               </button>
             </div>
+            {message && (
+              <div role="status" className="notice">
+                {message}
+              </div>
+            )}
           </fieldset>
           {error && (
             <div role="alert" className="error">
@@ -809,10 +843,7 @@ export default function Studio() {
             <>
               <p>Saved on this browser. Choose a profile to start a new QR.</p>
               {profiles.length === 0 && (
-                <p>
-                  Enter an ID and display name, then select Save profile
-                  locally.
-                </p>
+                <p>Enter an ID and display name, then select Save profile.</p>
               )}
               {profiles.map((profile, i) => (
                 <div className="row" key={i}>

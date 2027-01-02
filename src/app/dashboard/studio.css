@@ -20,7 +20,7 @@
   justify-content: space-between;
   align-items: end;
   gap: 18px 40px;
-  padding-block: 30px 34px;
+  padding-block: 14px 26px;
 }
 .studio-heading h1 {
   font-size: clamp(58px, 6.6vw, 96px);
@@ -31,6 +31,80 @@
   display: flex;
   flex-wrap: wrap;
   gap: 4px 24px;
+}
+/* A menu, and the options of the form. */
+.studio summary {
+  cursor: pointer;
+  list-style: none;
+}
+.studio summary::-webkit-details-marker {
+  display: none;
+}
+.studio summary > svg {
+  transition: transform 0.18s;
+}
+.studio details[open] > summary > svg {
+  transform: rotate(180deg);
+}
+.menu {
+  position: relative;
+}
+.menu summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  font-size: 17px;
+}
+.menu > div {
+  position: absolute;
+  z-index: 5;
+  top: 100%;
+  right: 0;
+  display: grid;
+  width: max-content;
+  padding: 8px 20px;
+  background: var(--raised);
+  border: 1px solid #575047;
+  border-radius: 4px;
+}
+.options {
+  border-block: 1px solid var(--line);
+}
+.options summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 62px;
+  padding-block: 9px 7px;
+}
+.options summary > span {
+  min-width: 0;
+}
+.options summary small {
+  display: block;
+  overflow: hidden;
+  color: var(--grey);
+  font-size: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.options .stack {
+  padding-block: 10px 22px;
+}
+.amount {
+  position: relative;
+}
+.amount button {
+  position: absolute;
+  top: -12px;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 17px;
 }
 .studio button:not(.btn) svg {
   width: 18px;
@@ -84,6 +158,7 @@
 }
 .stack {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 20px;
   border: 0;
   padding: 0;
@@ -141,7 +216,7 @@
   align-items: center;
   gap: 18px;
   width: 100%;
-  padding: 22px;
+  padding: 16px 20px;
   text-align: left;
   font-size: 20px;
   border: 2px dashed #6b645a;
@@ -178,8 +253,7 @@
   color: #14120f;
 }
 .quick {
-  justify-content: space-between;
-  margin-block: -10px;
+  margin-block: -8px;
 }
 .check {
   display: flex;
@@ -236,12 +310,8 @@
   overflow-wrap: anywhere;
   font-weight: 600;
 }
-.create-actions {
-  display: flex;
-  gap: 12px;
-}
 .submit {
-  flex: 1;
+  width: 100%;
   min-height: 62px;
   font-size: 21px;
 }
@@ -627,29 +697,46 @@
   .output {
     position: static;
   }
+  /* An empty preview would only put the page footer further away. */
+  .output[data-state="Draft"][data-busy="false"] {
+    display: none;
+  }
 }
 @media (max-width: 520px) {
   .studio-heading {
-    padding-block: 12px 22px;
+    gap: 8px;
+    padding-block: 0 12px;
   }
   .studio-heading > div {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
+    justify-content: space-between;
     width: 100%;
-    gap: 0 16px;
+  }
+  .studio-heading > div > button svg,
+  .tools svg {
+    display: none;
+  }
+  .tools {
+    justify-content: space-between;
+    gap: 4px 12px;
   }
   .drop {
-    padding: 18px 16px;
+    padding: 14px 16px;
     gap: 14px;
   }
   .pair {
     gap: 14px;
   }
+  /* A long UPI ID has to be readable in full. */
+  .pair.identity {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .exposed dl div {
     grid-template-columns: 1fr;
     gap: 0;
   }
-  .save-template span {
+}
+@media (hover: none) {
+  .by-mouse {
     display: none;
   }
 }

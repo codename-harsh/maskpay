@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import QRCode from "qrcode";
 import jsQR from "jsqr";
 import sharp from "sharp";
+import { moreOptions, saved } from "./studio";
 
 test("tabs, pinned shortcuts and installed apps have usable icons", async ({
   page,
@@ -56,6 +57,7 @@ test("upload, download, rotate and revoke across browser sessions", async ({
     .setInputFiles({ name: "qr.png", mimeType: "image/png", buffer: sample });
   await expect(page.getByLabel("UPI ID")).toHaveValue("demo@bank");
   await expect(page.getByLabel("Display name")).toHaveValue("River Cafe");
+  await moreOptions(page);
   await page.getByLabel("Use limit").selectOption("1");
   await page.getByRole("button", { name: "Create hidden QR" }).click();
   const download = page.waitForEvent("download");
@@ -149,9 +151,9 @@ test("mobile layout, profiles, split and direct output", async ({ page }) => {
     .click();
   await page.getByLabel("UPI ID").fill("person@bank");
   await page.getByLabel("Display name").fill("Riverside");
-  await page.getByRole("button", { name: "Save profile locally" }).click();
+  await page.getByRole("button", { name: "Save profile" }).click();
   await page.reload();
-  await page.getByRole("button", { name: "Profiles" }).click();
+  await saved(page, "Profiles");
   await page.getByRole("button", { name: /^Riverside/ }).click();
   await page.getByRole("button", { name: "Split bill" }).click();
   await page.getByLabel("Bill total").fill("100");
@@ -174,6 +176,7 @@ test("a code guards the UPI ID, wrong tries lock the pass", async ({
   await page.getByLabel("UPI ID").fill("9876543210@bank");
   await expect(page.getByText(/is your phone number/)).toBeVisible();
   await page.getByLabel("Display name").fill("River Cafe");
+  await moreOptions(page);
   await page.getByLabel(/Ask for a 4-digit code/).check();
   await page.getByRole("button", { name: "Create hidden QR" }).click();
   const pin = (await page.getByTestId("pin").textContent())!;
@@ -213,6 +216,7 @@ test("a lost reply can be retried without spending a second use", async ({
   await page.goto("/dashboard");
   await page.getByLabel("UPI ID").fill("demo@bank");
   await page.getByLabel("Display name").fill("River Cafe");
+  await moreOptions(page);
   await page.getByLabel("Use limit").selectOption("1");
   await page.getByRole("button", { name: "Create hidden QR" }).click();
   await expect(page.locator(".real-qr")).toBeVisible();
@@ -250,14 +254,14 @@ test("an uploaded QR shows what it exposed, and erase switches passes off first"
     .getByLabel("QR image")
     .setInputFiles({ name: "qr.png", mimeType: "image/png", buffer: image });
   await expect(page.locator(".exposed")).toContainText("Merchant code");
-  await page.getByRole("button", { name: "Save profile locally" }).click();
+  await page.getByRole("button", { name: "Save profile" }).click();
   await page.getByRole("button", { name: "Create hidden QR" }).click();
   await expect(page.locator(".real-qr")).toBeVisible();
   const hash = await page.evaluate(() => {
     const pass = JSON.parse(localStorage.getItem("maskpay_passes_v4")!)[0];
     return "#" + pass.id + "." + pass.key;
   });
-  await page.getByRole("button", { name: "Erase my data" }).click();
+  await saved(page, "Erase my data");
   await page.getByRole("button", { name: "Switch off and erase" }).click();
   await expect(page.getByText(/saved data erased/)).toBeVisible();
   const kept = await page.evaluate(() =>
@@ -277,7 +281,7 @@ test("unsupported QR images are explained and dialogs close with Escape", async 
     .getByLabel("QR image")
     .setInputFiles({ name: "web.png", mimeType: "image/png", buffer: invalid });
   await expect(page.getByText(/Use a UPI payment QR/)).toBeVisible();
-  await page.getByRole("button", { name: "Profiles" }).click();
+  await saved(page, "Profiles");
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).not.toBeVisible();
 });
@@ -287,12 +291,12 @@ test("what one QR exposed is not shown against another person's ID", async ({
   await page.goto("/dashboard");
   await page.getByLabel("UPI ID").fill("9876543210@bank");
   await page.getByLabel("Display name").fill("Asha");
-  await page.getByRole("button", { name: "Save profile locally" }).click();
+  await page.getByRole("button", { name: "Save profile" }).click();
   await page
     .getByLabel("UPI ID")
     .fill("upi://pay?pa=shop@bank&pn=Shop&mc=5411");
   await expect(page.locator(".exposed")).toContainText("Merchant code");
-  await page.getByRole("button", { name: "Profiles" }).click();
+  await saved(page, "Profiles");
   await page.getByRole("button", { name: /^Asha/ }).click();
   await expect(page.locator(".exposed")).toHaveCount(0);
   await expect(page.getByText(/is your phone number/)).toBeVisible();
@@ -383,4 +387,57 @@ test("a new code is uncovered by tiles, or at once with motion off", async ({
   await create();
   await expect(cover).toHaveCSS("animation-name", "none");
   await expect(cover).toHaveCSS("transform", gone);
+});
+test("on a phone the QR comes into view, and so does the reason when it fails", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto("/dashboard");
+  await expect(page.locator("#output")).toBeHidden();
+  await moreOptions(page);
+  await page.getByText("Saved", { exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Erase my data" }),
+  ).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    360,
+  );
+  await page.getByRole("heading", { level: 1 }).click();
+  await expect(
+    page.getByRole("button", { name: "Erase my data" }),
+  ).toBeHidden();
+  await page.getByLabel("UPI ID").fill("demo@bank");
+  await page.getByLabel("Display name").fill("River Cafe");
+  await page.route("**/api/pass/create", (route) =>
+    route.fulfill({ status: 503, json: { error: "Storage is busy." } }),
+  );
+  const create = page.getByRole("button", { name: "Create hidden QR" });
+  await create.click();
+  await expect(page.locator(".workspace .error")).toBeInViewport({ ratio: 1 });
+  await expect(page.locator("#output")).toBeHidden();
+  await page.unroute("**/api/pass/create");
+  await create.click();
+  await expect(page.locator(".real-qr")).toBeInViewport({ ratio: 1 });
+});
+test("folded options still say what is set, and the menu closes by keyboard", async ({
+  page,
+}) => {
+  await page.goto("/dashboard");
+  const options = page.locator(".options summary");
+  await expect(options).toContainText("15 minutes · Unlimited uses");
+  await moreOptions(page);
+  await page.getByLabel("Expires in").selectOption("60");
+  await page.getByLabel("Use limit").selectOption("1");
+  await page.getByLabel(/Ask for a 4-digit code/).check();
+  await options.click();
+  await expect(options).toContainText("1 hour · 1 use · 4-digit code");
+  await page.getByRole("button", { name: "Direct UPI" }).click();
+  await expect(options).toContainText("Add a note");
+  const menu = page.getByText("Saved", { exact: true });
+  await menu.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "Templates" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Templates" })).toBeHidden();
+  await expect(menu).toBeFocused();
 });
